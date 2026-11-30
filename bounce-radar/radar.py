@@ -801,7 +801,7 @@ def ct_extra(cst,tails,P=''):
         if not r: continue
         cd=sorted([c for c in r[2] if c['k'] in ('panic','lo52') and (cst.get(c['k']) or {}).get('vd')=='win'],key=lambda c:c['date'],reverse=True)
         if not cd: continue
-        c=cd[0];c.update(vd='win',dir=1,act='buy_contra',ext=True);c['tgt']=round(c['sig']*(1+cst[c['k']]['raw60']/100),2)
+        c=cd[0];c.update(vd='win',dir=1,act='buy_contra',ext=True,unproven=not CT_X[c['k']]['ok']);c['tgt']=round(c['sig']*(1+cst[c['k']]['raw60']/100),2)
         sc=cscore(c.get('f'));c.pop('f',None)
         if not sc or sc[1]=='C' or c['mx']>=c['tgt']: continue
         c['pr'],c['grade']=sc;out.append(c)
@@ -1016,7 +1016,7 @@ def selflearn(fake,fake4,ccand,tails,labs,pats=(),gps=(),dps=(),scs=(),tls=(),pt
         if x['state']=='buy': x['cat']='lp';x['lid']=add('lp',x['s'],x['date'],'touch',x['ref'],x['tgt'],x['stop'],'lp',None)
     for f in fake4: f['cat']='fake4';f['lid']=add('fake4',f['s'],f['wk'][:10],f['level'],f['close'],f['T'][0],f['ext'],'fake4',None)
     for c in ccand:
-        if c.get('act','').startswith('buy'): c['cat']='ct|'+c['k'];c['lid']=add('ct',c['s'],c['date'],c['k'],c['sig'],c['tgt'],None,c['cat'],c.get('pr'),c.get('grade'))
+        if c.get('act','').startswith('buy'): c['cat']='ct|'+c['k']+('|x' if c.get('ext') else '');c['lid']=add('ct',c['s'],c['date'],c['k'],c['sig'],c['tgt'],None,c['cat'],c.get('pr'),c.get('grade'))
     mine=[e for e in log if e.get('mk','us')==MK['id']]
     for e in mine:
         if 'pt' not in e or e['pt']['status']=='pending':  # the exit rule is frozen once the paper trade is actually entered
@@ -1487,7 +1487,14 @@ def intraday(out,mid):
     okn=sum(1 for r in res if r)
     if okn<MK['minok']: sys.exit(f'ERROR: only {okn} of {len(S)} stocks downloaded; page left unchanged')
     pats=[p for r in res if r for p in r[1]]
-    live_prices(D[mid],{s:(r[0][1],r[2]) for s,r in zip(S,res) if r});D[mid].pop('gapw',None)
+    PX={s:(r[0][1],r[2]) for s,r in zip(S,res) if r}
+    try:   # contrarian names outside the index: their latest price too, so they do not go stale during the session
+        xs=sorted({c['s'] for c in (D[mid].get('ct') or {}).get('cand',[]) if c.get('ext')})
+        with cf.ThreadPoolExecutor(8) as ex: got=list(ex.map(lambda s:_ydaily(s,10),xs))
+        for s,B in zip(xs,got):
+            if B: PX[s]=(B[-1][4],{ny_date(x[0]).isoformat():[x[2],x[3],x[4]] for x in B})
+    except Exception: pass
+    live_prices(D[mid],PX);D[mid].pop('gapw',None)
     try: log=json.load(open(LOGF,encoding='utf8'))
     except Exception: log=[]
     have={e['id'] for e in log};today=ny_now().date().isoformat();cats=D[mid]['perf']['cats'];new=[]
