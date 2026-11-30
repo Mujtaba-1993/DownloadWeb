@@ -51,3 +51,10 @@ The owner asked (2026-11-21) that Claude learn trading from zero and trade by it
 The tab "الفجوات" (buy the down-gap signal only after a further fall of about 7.7%) was added on 2026-11-24 and removed on 2026-11-25 at the owner's order («الفجوات استراتيجيه فاشله احذفها»), after his own SMCI entry by this rule went against him. Do not add it back unless he asks. The code (`gapwait`, `gap_live`, `GAPW_STATS`, `renderGW`) is in git history before that date. The older down-gap signals inside "الإشارات المدروسة" and the log were left as they were.
 
 - Study kept for reference (54,648 signals, US stocks of $5 or more, since 2007): buying at once averaged +1.5% a trade; waiting for the fall filled 55% of the signals and averaged +5.3% a trade, weakest since 2023 (+0.8%). After the fill the lowest point was typically 13.2% under the entry and a quarter of the trades fell 25% or more; there is no stop in the rule.
+
+## Re-entry at the stop of a studied signal (studied 2026-11-30, not added)
+
+The owner asked for an entry at the stop price of studied signals that hit their stop. Only kinds with a real fixed stop were tested: daily falling wedge / down channel false break (`pat`, 3,737 signals replayed with the rules of `patterns()`) and the weekly false breakout of a strong level (`fake`, 17,828 signals, shape of `fake_hist()`), US stocks since 2007. New trade: target = the original entry, stop = the same distance below, 60 sessions; plus the ±2 daily-range race.
+- `pat`: stop hit in 48%. Buy the next open after the stop close: +0.18% a trade, race 51.1% (coin flip). Limit resting at the stop: +0.12%, race 46.1%.
+- `fake`: stop hit in 35%. Next open: +0.48%, race 50.2%. Limit at the stop: -1.30%, race 31.9%.
+- No period or market regime turns either into an edge; the lowest point after entry is typically -5% and the worst 10% fall 17% or more. Gap, deep dip and all-schools have no stop in their rule (and buying gaps lower was removed at the owner's order), the contrarian stop is not fixed, and the 4-hour/1-hour kinds are intraday: none were tested.
