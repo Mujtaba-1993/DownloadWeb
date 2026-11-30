@@ -1474,6 +1474,7 @@ def live_prices(M,px):
         if c['s'] in px:
             cur=px[c['s']][0];c['cur']=round(cur,2);c['chg']=round((cur/c['sig']-1)*100,1);c['mx']=round(max(c.get('mx',0),cur,hi_after(c['s'],c['date'])),2)
     if M.get('ct'): M['ct']['cand']=[c for c in M['ct']['cand'] if not(c.get('tgt') and c['mx']>=c['tgt'])]
+MINEF=None
 def intraday(out,mid):
     # Light refresh while a market is open: the 1-hour and 4-hour pattern signals of that market are rescanned and
     # every listed suggestion gets its latest price (see live_prices). Models, studies, paper trades and new daily
@@ -1502,6 +1503,22 @@ def intraday(out,mid):
         _in=[c['s'] for c in _now if not _ctb.get(c['s'])];_out=[s for s,v in _ctb.items() if v and s not in {c['s'] for c in _now}]
         print('CT_NOW in='+(' '.join(f"{c['s']}({c.get('grade','-')},{c['cur']},{c['chg']:+}%)" for c in _now) or '-')+' | entered='+(' '.join(_in) or '-')+' | left='+(' '.join(_out) or '-'))
     except Exception as e: print('CT_NOW_ERROR',str(e)[:100])
+    if MINEF:   # the owner's open trades from the page's journal (saved by the scheduled task): price, sessions held, warning
+        try:
+            import glob;mine={}
+            for f in glob.glob(os.path.join(MINEF,'**','*.json'),recursive=True):
+                t=json.load(open(f,encoding='utf8'))
+                if t.get('status')!='open' or t.get('mk','us')!=mid or not t.get('s'): continue
+                B=_ydaily(t['s'],120)
+                if not B: print('MINE',t['s'],'no price');continue
+                cur=B[-1][4];e=float(t['entry']);st=float(t.get('stop') or 0);tg=float(t.get('level') or 0)
+                days=sum(1 for x in B if ny_date(x[0]).isoformat()>(t.get('opened') or '')[:10]);chg=round((cur/e-1)*100,1)
+                fl=('ضرب الوقف: اخرج حسب خطتك' if st and cur<=st else 'وصل الهدف: بِع' if tg and cur>=tg else 'انتهت 60 جلسة: اخرج' if days>=60
+                    else 'قريب من الوقف' if st and cur<=st*1.03 else 'قريب من الهدف' if tg and cur>=tg*0.97 else 'نزل 10%+ تحت دخولك' if chg<=-10 else 'طبيعي')
+                mine[t['s']]={'cur':round(cur,2),'chg':chg,'days':days,'flag':fl,'at':ny_now().strftime('%H:%M')}
+                print(f"MINE {t['s']} entry={e} cur={cur:.2f} chg={chg:+}% stop={st or '-'} target={tg or '-'} sessions={days} flag={fl}")
+            D[mid]['mine']=mine
+        except Exception as e: print('MINE_ERROR',str(e)[:100])
     try: log=json.load(open(LOGF,encoding='utf8'))
     except Exception: log=[]
     have={e['id'] for e in log};today=ny_now().date().isoformat();cats=D[mid]['perf']['cats'];new=[]
@@ -1535,5 +1552,6 @@ def main(out):
     D['date']=d.date.today().isoformat();D['built']=d.datetime.now(d.timezone.utc).isoformat(timespec='seconds')
     render(D,out)
 if __name__=='__main__':
+    MINEF=sys.argv[4] if len(sys.argv)>4 else None
     if len(sys.argv)>3 and sys.argv[2]=='--intraday': intraday(sys.argv[1],sys.argv[3])
     else: main(sys.argv[1])
