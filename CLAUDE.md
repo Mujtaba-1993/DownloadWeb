@@ -1,5 +1,7 @@
 # DownloadWeb
 
+**Focus since 2026-11-30 (owner: «خلنا نركز عليها ونشيل كل شي ثاني»): the radar opens on the tab "عكس المتداولين" (contrarian buys: panic and 52-week low). Every other tab moved behind the "أفكار" page; they still run and paper-trade in the background. Keep new work on the contrarian tab unless he asks.**
+
 - `bounce-radar/`: the stock radar (scanner `radar.py`, page `template.html`), published as a private artifact.
 
 ## Roast Room (advisor council)
@@ -59,3 +61,10 @@ The owner asked for an entry at the stop price of studied signals that hit their
 - `fake`: stop hit in 35%. Next open: +0.48%, race 50.2%. Limit at the stop: -1.30%, race 31.9%.
 - No period or market regime turns either into an edge; the lowest point after entry is typically -5% and the worst 10% fall 17% or more. Gap, deep dip and all-schools have no stop in their rule (and buying gaps lower was removed at the owner's order), the contrarian stop is not fixed, and the 4-hour/1-hour kinds are intraday: none were tested.
 - The trader's version was also tested (owner: «الناس تدخل من الارتدادات»): after the stop close, wait for a close back above the stop within 10 sessions, buy the next open, stop at the lowest low since the break, target the original entry. `pat`: 56% of stop hits reclaimed, 56% reach the target, average -0.27% a trade (0.00 R, race 51.0%). `fake`: 40% reclaimed, 60% reach the target, -0.41% (0.01 R, race 49.6%). The win rate looks good because the target is closer than the stop; the result is zero. No entry is guaranteed; never promise one.
+
+## Contrarian focus (tab "عكس المتداولين", default since 2026-11-30)
+
+- Signals: `contrarian()` kinds `panic` (fall of 7%+ on 2.5x volume) and `lo52` (new 52-week closing low), act `buy_contra`, graded by `cscore()`, target = the kind's average 60-session gain, held to target or 60 sessions. No stop in the study; the page shows a fixed stop 20% under the signal price.
+- More names: `ct_extra()` runs the same signals on 967 liquid US stocks outside the S&P 500 (`CT_EXTRA` embedded in `radar.py`, full daily run only), listing grades A and B; their bars go into `tails` so they are graded. Check on their history (`CT_X`): panic beat the market by +3.4% in 60 sessions (10,649 cases, both halves positive), 52-week low +6.4% but not stable; grade A reached the target 87% against C 63-67%. Survivors only, so an upper bound.
+- `M['ctrec']`: the live paper record per kind (wins, losses, open, average open result, how many under water). A loss only appears when the 88-day horizon ends, because there is no stop.
+- Page: `renderCT()`; the ideas page buttons use `data-open`. Element ids `cts` and `ctn` belong to the evidence tab; the contrarian tab uses `ctstudy` and `ctnote`.
