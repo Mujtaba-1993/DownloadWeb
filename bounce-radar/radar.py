@@ -1494,7 +1494,14 @@ def intraday(out,mid):
         for s,B in zip(xs,got):
             if B: PX[s]=(B[-1][4],{ny_date(x[0]).isoformat():[x[2],x[3],x[4]] for x in B})
     except Exception: pass
+    def _ctok(c): return c.get('act')=='buy_contra' and not(c.get('ext') and c.get('unproven')) and c.get('chg',0)>-8 and c.get('cur',9e9)<=c['sig']*1.02
+    _ctb={c['s']:_ctok(c) for c in (D[mid].get('ct') or {}).get('cand',[])}
     live_prices(D[mid],PX);D[mid].pop('gapw',None)
+    try:   # contrarian rows: which are inside the entry range now, and what changed since the last price
+        _cc=(D[mid].get('ct') or {}).get('cand',[]);_now=[c for c in _cc if _ctok(c)]
+        _in=[c['s'] for c in _now if not _ctb.get(c['s'])];_out=[s for s,v in _ctb.items() if v and s not in {c['s'] for c in _now}]
+        print('CT_NOW in='+(' '.join(f"{c['s']}({c.get('grade','-')},{c['cur']},{c['chg']:+}%)" for c in _now) or '-')+' | entered='+(' '.join(_in) or '-')+' | left='+(' '.join(_out) or '-'))
+    except Exception as e: print('CT_NOW_ERROR',str(e)[:100])
     try: log=json.load(open(LOGF,encoding='utf8'))
     except Exception: log=[]
     have={e['id'] for e in log};today=ny_now().date().isoformat();cats=D[mid]['perf']['cats'];new=[]
