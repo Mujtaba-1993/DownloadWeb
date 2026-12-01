@@ -310,8 +310,8 @@ details.how{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
 
 <div class="tab" data-tab="journal" hidden>
 <section class="panel"><div class="ph"><h2>سجل صفقاتي</h2></div>
-<p class="note">افتح صفقة من «صفقات اليوم» واضغط «دخلت»، ثم «فزت» أو «خسرت» عند إغلاقها. السجل مشترك بين السوقين.</p>
-<div class="kpis" id="jst" style="margin-top:8px"></div><div id="jl"></div></section>
+<p class="note">اضغط «دخلت» في جدول «عكس المتداولين» بعد الشراء، ثم «فزت» أو «خسرت» هنا عند البيع. بعدها تقترح الأداة سهماً آخر ضمن سعر الدخول.</p>
+<div class="kpis" id="jst" style="margin-top:8px"></div><div id="jnext"></div><div id="jl"></div></section>
 </div>
 </div>
 <script>
@@ -671,6 +671,8 @@ function jrender(){
  jl.innerHTML=TR.slice().sort((a,b)=>(b.opened||'').localeCompare(a.opened||'')).map(x=>`<div class="jr"><div><b class="sym">${esc(tick(x.s||''))}</b> <span class="note">${KIND[x.kind]||({zone:'منطقة ارتداد'})[x.kind]||''} · ${(x.opened||'').slice(0,10)}</span> <b class="st-${x.status}">${lab[x.status]}</b></div>
  <div class="tg"><span><i>الدخول</i> ${esc(x.entry)}</span>${x.status=='open'?(m=>m?`<span><i>الآن</i> ${m.cur} (${sg(m.chg)})</span><span><i>جلسات</i> ${m.days}</span><span class="${m.flag=='طبيعي'?'':'st-loss'}"><i>المتابعة ${m.at}</i> ${esc(m.flag)}</span>`:'')((D.mine||{})[x.s]):''}${x.stop?`<span><i>الوقف</i> ${esc(x.stop)}</span>`:''}${x.level?`<span><i>الهدف</i> ${esc(x.level)}</span>`:''}</div>
  <div class="acts">${x.status=='open'?`<button class="btn w" data-res="${esc(x.id)}|win">فزت</button><button class="btn l" data-res="${esc(x.id)}|loss">خسرت</button>`:`<button class="btn x" data-res="${esc(x.id)}|open">إعادة فتح</button>`}<button class="btn x" data-del="${esc(x.id)}">حذف</button></div></div>`).join('')}
+function showNext(sym){const el=$('jnext');if(!el)return;const c=CTL.find(c=>c.ok&&c.s!=sym&&!TR.some(x=>x.status=='open'&&x.s==c.s));
+ el.innerHTML=`<p class="verdict" style="margin:10px 0">${c?`<b>السهم التالي${sym?' بدل '+esc(sym):''}:</b> <b class="sym">${esc(c.s)}</b> (الدرجة ${c.grade||'—'} · ${c.k=='panic'?'هبوط حاد بحجم عالٍ':'كسر قاع 52 أسبوعاً'}) · الآن ${c.cur} · سعر الإشارة ${c.sig} (${sg(c.chg)}) · الهدف ${c.tgt} (+${c.up}%) · الوقف ${c.stop}. ادخل عند الافتتاح ما دام ضمن سعر الدخول. <button class="btn w" data-enter="ct${CTL.indexOf(c)}">دخلت</button>`:'<b>لا يوجد الآن سهم آخر ضمن سعر الدخول.</b> تابع تنبيه الساعتين؛ الأسهم الجديدة تُضاف بعد إغلاق كل يوم.'}</p>`}
 function alertMsg(m){jl.insertAdjacentHTML('afterbegin',`<p class="none st-loss">${m}</p>`)}
 document.addEventListener('click',async e=>{
  const r=e.target.closest('.tr');if(r&&r.dataset.tl!=null&&!e.target.closest('button')){const i=+r.dataset.tl;TLO=TLO==i?-1:i;renderTL();return}
@@ -688,8 +690,8 @@ document.addEventListener('click',async e=>{
  if(!b||b.id=='rf'||!(b.dataset.enter||b.dataset.res||b.dataset.del))return;
  if(!DB){b.textContent='السجل يحتاج تسجيل الدخول في claude.ai';return}
  try{b.disabled=true;
- if(b.dataset.enter){const t=b.dataset.enter.startsWith('ct')?(c=>({s:c.s,kind:'ct',entry:c.cur,tgt:c.tgt,stop:c.stop}))(CTL[+b.dataset.enter.slice(2)]):b.dataset.enter.startsWith('tl')?TLT[+b.dataset.enter.slice(2)]:b.dataset.enter.startsWith('in')?INT[+b.dataset.enter.slice(2)]:TL[+b.dataset.enter];await DB.collection('trades').add({s:t.s,side:'شراء',kind:t.kind,entry:t.entry,level:t.tgt,stop:t.stop,mk:MKT,status:'open',opened:new Date().toISOString()});b.textContent='سُجّلت ✓'}
- else if(b.dataset.res){const[id,st]=b.dataset.res.split('|');await DB.collection('trades').doc(id).update({status:st,closed:st=='open'?null:new Date().toISOString()})}
+ if(b.dataset.enter){const t=b.dataset.enter.startsWith('ct')?(c=>({s:c.s,kind:'ct',entry:c.cur,tgt:c.tgt,stop:c.stop}))(CTL[+b.dataset.enter.slice(2)]):b.dataset.enter.startsWith('tl')?TLT[+b.dataset.enter.slice(2)]:b.dataset.enter.startsWith('in')?INT[+b.dataset.enter.slice(2)]:TL[+b.dataset.enter];await DB.collection('trades').add({s:t.s,side:'شراء',kind:t.kind,entry:t.entry,level:t.tgt,stop:t.stop,mk:MKT,status:'open',opened:new Date().toISOString()});b.textContent='سُجّلت ✓';if(b.closest('#jnext'))$('jnext').innerHTML=''}
+ else if(b.dataset.res){const[id,st]=b.dataset.res.split('|'),tr=TR.find(x=>x.id==id);await DB.collection('trades').doc(id).update({status:st,closed:st=='open'?null:new Date().toISOString()});if(st!='open')showNext(tr&&tr.s)}
  else if(b.dataset.del){await DB.collection('trades').doc(b.dataset.del).delete()}
  }catch(err){alertMsg('لم يُحفظ: '+(err&&err.message||err))}finally{if(!b.dataset.enter)b.disabled=false;else setTimeout(()=>{b.disabled=false;b.textContent='دخلت هذه الصفقة'},2500)}});
 jl.innerHTML='<p class="none">جاري تحميل السجل…</p>';
