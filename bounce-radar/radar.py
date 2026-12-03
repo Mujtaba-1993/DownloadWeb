@@ -793,13 +793,13 @@ CT_EXTRA="AA AAL AAOI AAON AAP ABCB ABCL ABG ABM ACAD ACHC ACI ACIW ACLS ACM ADC
 # after the signal while the price is within -8%..+2% of it, exit at the target or after 60 sessions, 0.1% cost a trade.
 # Yearly return, worst drawdown, first half, second half. Survivors only: every figure is an upper bound.
 CT_TMUL=1.5   # target = 1.5 x the kind's average 60-session gain: beat 1.0 in both halves, with and without the stop
-CT_ACCT=dict(d='2026-12-03',names=621,rows=[
-    ['شراء نفس الأسهم كلها والاحتفاظ بها',13.4,-55,12.9,13.9,None],
-    ['القاعدة القديمة: هدف ×1 ووقف 20%',7.6,-50,6.0,9.3,68],
-    ['هدف ×1.5 ووقف 20% (المعتمدة الآن)',9.7,-58,7.7,11.8,63],
-    ['هدف ×1.5 بلا وقف',11.9,-53,10.5,13.4,66],
-    ['هبوط حاد فقط · هدف ×1.5 بلا وقف',12.2,-55,9.7,14.7,66],
-    ['قاع 52 أسبوعاً فقط · هدف ×1.5 بلا وقف',2.8,-55,3.3,2.3,63]])
+CT_ACCT=dict(d='2026-12-04',names=621,since=1996,h1='1996–2011',h2='2011–2026',cover=67,rows=[
+    ['شراء أعضاء المؤشر وقتها والاحتفاظ بها',11.0,-58,11.0,10.9,None,4],
+    ['القاعدة القديمة: هدف ×1 ووقف 20%',3.1,-60,-0.5,6.9,68,-15],
+    ['هدف ×1.5 ووقف 20% (المعتمدة الآن)',5.2,-57,2.3,8.3,62,-10],
+    ['هدف ×1.5 بلا وقف',6.2,-58,4.4,8.2,64,4],
+    ['هبوط حاد فقط · هدف ×1.5 بلا وقف',6.4,-62,1.2,11.9,64,0],
+    ['قاع 52 أسبوعاً فقط · هدف ×1.5 بلا وقف',2.1,-58,0.3,3.9,65,1]])
 def ct_extra(cst,tails,P=''):
     S=[s for s in CT_EXTRA.split() if s not in tails]
     with cf.ThreadPoolExecutor(12) as ex: got=list(ex.map(lambda s:(s,_ydaily(s,560)),S))
@@ -972,7 +972,7 @@ def resolve(e,tl,now):
 # new signal: it is a written playbook applied to the tool's own paper trades, so it needs no extra run. Rules (BOOK):
 # take only setup types whose studied success rate is at least minprior, risk a fixed share of the account per trade,
 # cap each position, cap the open positions and the new positions per day (losses come in clusters), never add after a loss.
-BOOK=dict(v=2,start='2026-11-21',cap=10000.0,risk=0.01,maxpos=0.10,flat=0.10,maxopen=10,perday=3,minprior=55,only=['ct|panic'])   # v2 (2026-12-03): the account trades only the contrarian panic signal, 10% a position
+BOOK=dict(v=3,start='2026-11-21',cap=10000.0,risk=0.01,maxpos=0.10,flat=0.10,maxopen=10,perday=3,minprior=55,only=['ct|panic','ct|lo52'])   # v3 (2026-12-04): the account trades only the contrarian signals, 10% a position (panic alone lost its lead in the test since 1996)
 def claude_book(mine,cats):
     pr=lambda e:(cats.get(e['cat']) or {}).get('prior') or 0
     E=[e for e in mine if e.get('first','')>=BOOK['start'] and 'pt' in e and pr(e)>=BOOK['minprior'] and (cats.get(e['cat']) or {}).get('on',True) and (not BOOK.get('only') or e['cat'] in BOOK['only'])]
