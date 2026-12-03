@@ -789,6 +789,17 @@ def contrarian(s,Dd):
 # target). Survivors only, so an upper bound: only grades A and B are listed. Full daily run only.
 CT_X=dict(panic=dict(n=10649,pos60=55,ex60=3.4,raw60=8.2,ok=True),lo52=dict(n=7487,pos60=59,ex60=6.4,raw60=9.0,ok=False),hit=dict(A=87,B=78,C=65),names=967)
 CT_EXTRA="AA AAL AAOI AAON AAP ABCB ABCL ABG ABM ACAD ACHC ACI ACIW ACLS ACM ADC ADMA ADPT ADUS AEHR AEIS AEO AER AFG AFRM AG AGCO AGIO AGO AGX AGYS AI AIQ AIR AIT AKR ALC ALG ALGM ALGT ALK ALKS ALKT ALLY ALNY ALRM ALSN ALV AM AMBA AMG AMH AMKR AMLX AMN AMR AMRX AMSC AN ANAB ANDE ANF ANIP APAM APG APLD APLE APPF APPN AR ARCB ARIS ARM ARMK AROC ARQT ARR ARW ARWR ASB ASH ASND ASO ASST ASTS ASX ATEN ATI ATMU ATR ATRC ATRO AUB AVA AVAV AVNT AVPT AVT AVTR AWI AX AXGN AXS AXSM AXTA AXTI AYI AZTA AZZ B BABA BAH BANC BAND BBIO BBT BBWI BC BCC BCO BCPC BDC BEAM BELFB BFAM BFH BGC BH BHE BHF BHVN BILL BIO BIP BJ BJRI BKE BKU BL BLBD BLDR BLKB BMA BMI BMRN BNL BOH BOKF BOOT BOX BP BPOP BRBR BRKR BROS BRX BRZE BSY BTU BURL BWA BWIN BWXT BXMT BYD BZ CACC CACI CAG CAKE CALM CALX CAR CARG CATY CAVA CBOE CBRL CBSH CBT CC CCK CDE CE CECO CELC CELH CENX CERT CFR CG CGCP CGNX CHDN CHE CHEF CHH CHRD CHWY CIGI CLDX CLF CLH CLMT CLS CMC CNH CNK CNM CNO CNR CNS CNX CNXC COCO COGT COHU COLB COLD COLM COMP CORT CP CPB CPNG CPRI CR CRAI CRBG CRC CRDO CRGY CRI CRK CROX CRS CRSP CRUS CSL CSTM CSW CTRE CUBI CUZ CVBF CVCO CVI CVLT CVSA CW CWEN CWK CWST CXT CXW CYTK CZR DAN DAR DAVE DBX DCI DCO DDS DINO DIOD DK DKNG DKS DLO DNLI DNOW DNTH DOCN DOCS DOCU DORM DOX DRH DRS DT DTM DUOL DV DXC DXPE DY DYN EAT EBC ECPG EEFT EFOR EGP EHC ELAN ELF ELS EMN ENB ENOV ENPH ENR ENS ENSG ENTG ENVA EPD EPR EPRT EQH ERAS ESAB ESI ESNT ESTA ESTC ET ETSY EVR EWBC EWTX EXEL EXLS EXP EXPO EXTR EYE EZPW FAF FBIN FBP FCFS FCN FCNCA FELE FFBC FFIN FHB FHN FIBK FIGS FIVE FIVN FLG FLR FLS FLUT FLYW FMX FN FNB FND FNF FORM FOUR FR FRPT FRSH FSLY FSS FTAI FTDR FTI FTRE FUL FULT FUN G GAP GATX GBCI GCT GEO GFF GFS GGAL GGG GH GHC GKOS GLOB GLPI GME GNTX GO GOLD GOLF GPGI GPI GPK GPOR GSAT GSHD GTES GTLB GTX GVA GWRE GXO H HAE HALO HASI HAYW HCC HCI HEI HESM HGV HHH HIMS HIW HL HLI HLNE HNI HOG HOMB HP HQY HR HRB HRI HRMY HROW HTO HUBG HUBS HURN HWC HWKN HXL HYMC HZN IBOC IBP ICHR ICUI IDA IDCC IDEV IDYA IESC IGLB IMAX IMNM IMVT INDB INGR INOD INSM INSP INSW INTA IONQ IONS IOT IPGP IRDM IRON IRT IRTC ITGR ITRI ITT JAVA JAZZ JEF JHX JIVE JLL JXN KALU KBH KBR KD KEX KFY KGS KLIC KMPR KMT KMX KN KNSA KNSL KNTK KNX KOD KRC KRG KRYS KSS KTB KTOS KWR KYMR LAD LAMR LAUR LAZ LBRT LBTYA LCII LEA LECO LEU LFST LFUS LGND LION LIVN LKQ LLYVK LMAT LMND LNC LNG LOGI LOPE LPG LPLA LPX LQDA LRN LSCC LSTR LTH LW LYFT M MAC MAN MANH MAT MATX MC MCY MDB MDGL MDU MEDP MELI MGY MHK MHO MIDD MIR MIRM MKL MKSI MKTX MLI MLYS MMS MMSI MOD MOH MORN MP MPLX MRCY MSA MSGE MSM MSTR MTCH MTDR MTG MTH MTN MTRN MTSI MTZ MUR MUSA MWA MXL MYRG MZTI NAMS NBIX NBR NCNO NE NEO NEOG NET NEU NFG NHI NIC NJR NKTR NLY NNN NOBL NOG NOV NPO NSIT NSP NTNX NTRA NTST NU NUTX NVDL NVST NVT NXST NXT NYT OC OGE OGN OGS OHI OII OKLO OLED OLLI OLN OMCL OMF ONB ONON OPCH OPLN ORA ORI ORKA OSCR OSIS OSK OUST OUT OVV PAA PAG PAGP PARR PATH PATK PAY PAYC PB PBF PBH PBI PCOR PCTY PCVX PD PDFS PEB PECO PEGA PEN PENN PFGC PFSI PGNY PGY PHIN PI PII PINS PIPR PJT PK PL PLAB PLMR PLNT PLPC PLXS PNFP POOL POR POST POWI POWL PPC PPTA PR PRAX PRCT PRGO PRGS PRI PRIM PRKS PRM PRMB PRVA PSIX PSMT PSN PTCT PTGX PULS PVH PVLA PZZA QLYS QSR R RARE RBA RBC RCUS RDN RDNT REAL RELY REPL REXR REYN REZI RGA RGEN RGLD RH RHI RHP RIOT RIVN RKT RLAY RLI RMBS RNG RNR RNST ROAD ROG ROIV RPM RPRX RRC RRR RRX RS RSI RVLV RVMD RXO RYAN RYN RYTM S SAIA SAIC SAM SANM SBCF SBH SBLK SBRA SCCO SCI SE SEB SEDG SEI SEIC SEZL SF SFBS SFM SFNC SG SGI SGRY SHAK SHLD SHOO SIG SIGI SIRI SITE SITM SKT SKWD SKY SKYW SKYY SLAB SLG SLGN SLM SLS SM SMG SMMT SMPL SMTC SN SNDR SNEX SNOW SNX SOFI SON SONO SPAB SPB SPHR SPXC SR SRAD SRPT SRRK SSB SSD SSNC SSRM ST STAG STEP STOK STRA STRL STWD SUI SUN SUPN SWX SXI SXT SYM SYNA TAL TALO TAP TARS TBBK TDC TDS TDW TEAM TENB TEVA TEX TFX TGTX THC THG THO TKR TLN TM TMDX TNDM TNET TNGX TNL TOL TOST TPB TPC TREX TRN TRNO TRU TRVI TSM TTC TTD TTEK TTMI TW TWST TXG TXRH UBSI UCB UCTT UFPI UFPT UGI UMBF UNF UNFI UNM UPST URGN USFD USO UTHR UTI VAC VAL VC VCTR VCYT VECO VERA VERX VFC VIAV VICR VIRT VKTX VLY VMI VNO VNOM VNT VOYA VRDN VRNS VSAT VSEC VSH VVV VVX W WAFD WAL WCC WCN WDFC WERN WES WEX WFRD WGS WH WHR WINA WING WK WLDN WLK WMG WMS WPC WRBY WSBC WSC WSFS WSO WT WTFC WTM WTRG WTS WTTR WULF WWD XENE XMTR XPO YELP YOU YPF YUMC Z ZD ZETA ZION ZM ZS ZWS"
+# The rule as an account (studied 2026-12-03): 10 slots of 10% on 621 S&P 500 names since 2007, entry up to 20 sessions
+# after the signal while the price is within -8%..+2% of it, exit at the target or after 60 sessions, 0.1% cost a trade.
+# Yearly return, worst drawdown, first half, second half. Survivors only: every figure is an upper bound.
+CT_TMUL=1.5   # target = 1.5 x the kind's average 60-session gain: beat 1.0 in both halves, with and without the stop
+CT_ACCT=dict(d='2026-12-03',names=621,rows=[
+    ['شراء نفس الأسهم كلها والاحتفاظ بها',13.4,-55,12.9,13.9,None],
+    ['القاعدة القديمة: هدف ×1 ووقف 20%',7.6,-50,6.0,9.3,68],
+    ['هدف ×1.5 ووقف 20% (المعتمدة الآن)',9.7,-58,7.7,11.8,63],
+    ['هدف ×1.5 بلا وقف',11.9,-53,10.5,13.4,66],
+    ['هبوط حاد فقط · هدف ×1.5 بلا وقف',12.2,-55,9.7,14.7,66],
+    ['قاع 52 أسبوعاً فقط · هدف ×1.5 بلا وقف',2.8,-55,3.3,2.3,63]])
 def ct_extra(cst,tails,P=''):
     S=[s for s in CT_EXTRA.split() if s not in tails]
     with cf.ThreadPoolExecutor(12) as ex: got=list(ex.map(lambda s:(s,_ydaily(s,560)),S))
@@ -801,7 +812,7 @@ def ct_extra(cst,tails,P=''):
         if not r: continue
         cd=sorted([c for c in r[2] if c['k'] in ('panic','lo52') and (cst.get(c['k']) or {}).get('vd')=='win'],key=lambda c:c['date'],reverse=True)
         if not cd: continue
-        c=cd[0];c.update(vd='win',dir=1,act='buy_contra',ext=True,unproven=not CT_X[c['k']]['ok']);c['tgt']=round(c['sig']*(1+cst[c['k']]['raw60']/100),2)
+        c=cd[0];c.update(vd='win',dir=1,act='buy_contra',ext=True,unproven=not CT_X[c['k']]['ok']);c['tgt']=round(c['sig']*(1+CT_TMUL*cst[c['k']]['raw60']/100),2)
         sc=cscore(c.get('f'));c.pop('f',None)
         if not sc or sc[1]=='C' or c['mx']>=c['tgt']: continue
         c['pr'],c['grade']=sc;out.append(c)
@@ -961,10 +972,10 @@ def resolve(e,tl,now):
 # new signal: it is a written playbook applied to the tool's own paper trades, so it needs no extra run. Rules (BOOK):
 # take only setup types whose studied success rate is at least minprior, risk a fixed share of the account per trade,
 # cap each position, cap the open positions and the new positions per day (losses come in clusters), never add after a loss.
-BOOK=dict(v=1,start='2026-11-21',cap=10000.0,risk=0.01,maxpos=0.10,flat=0.05,maxopen=10,perday=3,minprior=55)
+BOOK=dict(v=2,start='2026-11-21',cap=10000.0,risk=0.01,maxpos=0.10,flat=0.10,maxopen=10,perday=3,minprior=55,only=['ct|panic'])   # v2 (2026-12-03): the account trades only the contrarian panic signal, 10% a position
 def claude_book(mine,cats):
     pr=lambda e:(cats.get(e['cat']) or {}).get('prior') or 0
-    E=[e for e in mine if e.get('first','')>=BOOK['start'] and 'pt' in e and pr(e)>=BOOK['minprior'] and (cats.get(e['cat']) or {}).get('on',True)]
+    E=[e for e in mine if e.get('first','')>=BOOK['start'] and 'pt' in e and pr(e)>=BOOK['minprior'] and (cats.get(e['cat']) or {}).get('on',True) and (not BOOK.get('only') or e['cat'] in BOOK['only'])]
     ev=[]
     for e in E:
         pt=e['pt']
@@ -1291,7 +1302,7 @@ def run_market(mid,base):
     keep=[];seen=set()
     for c in ccand:
         if c['act'].startswith('buy'):
-            c['tgt']=round(c['sig']*(1+cst[c['k']]['raw60']/100),2)
+            c['tgt']=round(c['sig']*(1+CT_TMUL*cst[c['k']]['raw60']/100),2)
             sc=cscore(c.get('f'))
             if sc: c['pr'],c['grade']=sc
             if c['mx']>=c['tgt']: continue  # already reached its target once: drop it
@@ -1351,7 +1362,7 @@ def run_market(mid,base):
         for k in ('panic','lo52'):
             E=[e for e in lg if e['cat']=='ct|'+k];op=[e for e in E if e['status']=='open' and (e.get('pt') or {}).get('ret') is not None]
             rec[k]=dict(n=len(E),w=sum(e['status']=='win' for e in E),l=sum(e['status']=='loss' for e in E),open=sum(e['status']=='open' for e in E),avg=round(sum(e['pt']['ret'] for e in op)/len(op),1) if op else None,under=sum(1 for e in op if e['pt']['ret']<0),since=min([e['first'] for e in E],default=None))
-        M['ctrec']=rec;M['ctx']=CT_X
+        M['ctrec']=rec;M['ctx']=CT_X;M['ctacct']=CT_ACCT
     except Exception as e: print(P+'CTREC_ERROR',str(e)[:120])
     M['ins']=INSD;M['insstats']=INS_STATS;M['insgrade']=INS_GRADE;M['inscouncil']=INS_COUNCIL
     print(P+'INSIDERS',json.dumps(M['ins'] and dict(mkt=M['ins']['mkt'],on=M['ins']['on'],seen=M['ins']['seen'],list=[{k:v for k,v in x.items() if k!='geo'} for x in M['ins']['list']]),ensure_ascii=False))
