@@ -800,6 +800,22 @@ CT_ACCT=dict(d='2026-12-04',names=621,since=1996,h1='1996–2011',h2='2011–202
     ['هدف ×1.5 بلا وقف',6.2,-58,4.4,8.2,64,4],
     ['هبوط حاد فقط · هدف ×1.5 بلا وقف',6.4,-62,1.2,11.9,64,0],
     ['قاع 52 أسبوعاً فقط · هدف ×1.5 بلا وقف',2.1,-58,0.3,3.9,65,1]])
+# Close below the lowest close of the previous 20 sessions (a trend traders' sell signal), bought against them.
+# Found by the strategy robot (2026-12-04), same account harness as CT_ACCT: S&P 500 members since 1996, 10 slots,
+# target +4.4% (1.5 x its average 60-session gain), stop 20% under the signal, 60 sessions. Added at the owner's order
+# («اذا هي افضل من القاعده الحاليه اكيد ضيفها بس تكون ف قسم مختلف»). Survivors only: an upper bound.
+DC_STATS=dict(d='2026-12-04',cagr=8.7,dd=-51.3,h1=6.9,h2=10.6,c0002=2.0,win=75,tgt=4.4,base=4.4,hold=10.8,trades=3132)
+def donch(tails):
+    out=[]
+    for s,T in tails.items():
+        c=[x[3] for x in T];n=len(c);last=-99;sig=None
+        for i in range(20,n):
+            if c[i]<min(c[i-20:i]) and i-last>=20: sig=last=i
+        if sig is None or n-1-sig>=10 or c[sig]<10: continue
+        sp=c[sig];tg=round(sp*(1+DC_STATS['tgt']/100),2);mx=max([x[1] for x in T[sig+1:]]+[c[-1]])
+        if mx>=tg: continue
+        out.append(dict(s=s,date=T[sig][0],sig=round(sp,2),cur=round(c[-1],2),chg=round((c[-1]/sp-1)*100,1),tgt=tg,stop=round(sp*0.8,2),up=round((tg/c[-1]-1)*100,1),mx=round(mx,2),age=n-1-sig))
+    out.sort(key=lambda x:(not(-8<x['chg'] and x['cur']<=x['sig']*1.02),abs(x['chg'])));return out
 def ct_extra(cst,tails,P=''):
     S=[s for s in CT_EXTRA.split() if s not in tails]
     with cf.ThreadPoolExecutor(12) as ex: got=list(ex.map(lambda s:(s,_ydaily(s,560)),S))
@@ -1309,6 +1325,7 @@ def run_market(mid,base):
         if (c['s'],c['act']) in seen: continue  # newest signal per stock only
         seen.add((c['s'],c['act']));keep.append(c)
     ccand=keep
+    dcs=donch(tails) if mid=='us' else []
     if mid=='us':
         try: ccand+=ct_extra(cst,tails,P)
         except Exception as e: print(P+'CT_EXTRA_ERROR',str(e)[:120])
@@ -1365,6 +1382,7 @@ def run_market(mid,base):
         M['ctrec']=rec;M['ctx']=CT_X;M['ctacct']=CT_ACCT
         M['ctall']=[dict(s=e['s'],k=e['cat'].split('|')[1],x=e['cat'].endswith('|x'),d=e['d'],g=e.get('grade'),tgt=e.get('tgt'),entry=(e.get('pt') or {}).get('entry'),ret=(e.get('pt') or {}).get('ret'),st=e['status'],ex=(e.get('pt') or {}).get('exit')) for e in sorted(lg,key=lambda e:e['d'],reverse=True)]
     except Exception as e: print(P+'CTREC_ERROR',str(e)[:120])
+    M['dc']=dict(list=dcs,stats=DC_STATS);print(P+'DONCH',len(dcs),'stocks')
     M['ins']=INSD;M['insstats']=INS_STATS;M['insgrade']=INS_GRADE;M['inscouncil']=INS_COUNCIL
     print(P+'INSIDERS',json.dumps(M['ins'] and dict(mkt=M['ins']['mkt'],on=M['ins']['on'],seen=M['ins']['seen'],list=[{k:v for k,v in x.items() if k!='geo'} for x in M['ins']['list']]),ensure_ascii=False))
     M['trades']=build_trades(M)
@@ -1482,6 +1500,7 @@ def live_prices(M,px):
         if x['s'] in px: x['cur']=round(px[x['s']][0],2);x['chg']=round((x['cur']/x['ref']-1)*100,1);x['missed']=x['cur']>x['lim'];x['stop']=round(x['cur']*(1-INS['loss']),2)
     upd(M.get('fake',[]),lambda x:x['close'],lambda x:x['T'][0] if x['side']=='دعم' else None,lambda x:(d.date.fromisoformat(x['wk'])+d.timedelta(days=6)).isoformat())
     upd(M.get('fake4',[]),lambda x:x['close'],lambda x:x['T'][0],lambda x:x['wk'][:10],lambda x,cur:cur<x['ext'])
+    upd((M.get('dc') or {}).get('list',[]),lambda x:x['sig'],lambda x:x['tgt'],lambda x:x['date'])
     for c in (M.get('ct') or {}).get('cand',[]):
         if c['s'] in px:
             cur=px[c['s']][0];c['cur']=round(cur,2);c['chg']=round((cur/c['sig']-1)*100,1);c['mx']=round(max(c.get('mx',0),cur,hi_after(c['s'],c['date'])),2)
