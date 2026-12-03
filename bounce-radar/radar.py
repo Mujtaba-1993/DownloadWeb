@@ -1534,6 +1534,10 @@ def intraday(out,mid):
         _in=[c['s'] for c in _now if not _ctb.get(c['s'])];_out=[s for s,v in _ctb.items() if v and s not in {c['s'] for c in _now}]
         print('CT_NOW in='+(' '.join(f"{c['s']}({c.get('grade','-')},{c['cur']},{c['chg']:+}%)" for c in _now) or '-')+' | entered='+(' '.join(_in) or '-')+' | left='+(' '.join(_out) or '-'))
     except Exception as e: print('CT_NOW_ERROR',str(e)[:100])
+    try:
+        _dc=[c for c in (D[mid].get('dc') or {}).get('list',[]) if c['chg']>-8 and c['cur']<=c['sig']*1.02]
+        print('DC_NOW in_range='+str(len(_dc))+' of '+str(len((D[mid].get('dc') or {}).get('list',[])))+' | closest='+(' '.join(f"{c['s']}({c['cur']},{c['chg']:+}%)" for c in sorted(_dc,key=lambda c:abs(c['chg']))[:8]) or '-'))
+    except Exception as e: print('DC_NOW_ERROR',str(e)[:100])
     try:   # every logged contrarian signal: latest result of the open ones (entry = the paper entry at the next open)
         ca=D[mid].get('ctall') or []
         for x in ca:
