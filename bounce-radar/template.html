@@ -124,6 +124,7 @@ details.how{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}de
 <div class="seg" id="ctf" style="margin-bottom:8px;flex-wrap:wrap;max-width:100%"></div>
 <div class="tb stk"><table id="ctl"></table></div><p class="note" id="ctnote"></p></section>
 <section class="panel"><div class="ph"><h2>متابعة كل الإشارات: دخلتها أو لا</h2><span class="note" id="cacount" style="margin:0"></span></div><p class="verdict" id="casum" style="margin:0 0 10px"></p><div class="tb stk"><table id="caall"></table></div><p class="note">كل سهم ظهر في الجدول يُسجَّل تلقائياً كصفقة وهمية: الدخول افتتاح الجلسة التالية للإشارة، والخروج عند الهدف أو بعد 60 جلسة. الأسعار تتحدث كل ساعتين.</p></section>
+<section class="panel"><div class="ph"><h2>روبوت البحث عن استراتيجيات مشابهة</h2><span class="note" id="labcount" style="margin:0"></span></div><p class="verdict" id="labv" style="margin:0 0 10px"></p><div class="tb stk"><table id="lab"></table></div><p class="note">كل ليلة يختبر الروبوت فكرتين جديدتين من نوع «اشترِ وقت الخوف» كحساب كامل منذ 1996 (10 صفقات معاً، هدف 1.5 ضعف متوسط صعود الإشارة، وقف 20%، 60 جلسة)، ويقارنها بالقاعدة الحالية بنفس الطريقة. «أفضل» تعني أنها تفوقت في العائد وفي نصفي التاريخ معاً. الأرقام سقف أعلى لأن الشركات المشطوبة ليست في البيانات.</p></section>
 <section class="panel"><div class="ph"><h2>القاعدة كحساب كامل منذ 1996</h2></div><p class="verdict" id="ctav" style="margin:0 0 10px"></p><div class="tb"><table id="ctacct"></table></div><p class="note" id="ctan"></p></section>
 <section class="panel"><div class="ph"><h2>نتيجة الدراسة</h2></div><div class="tb"><table id="ctstudy"></table></div><p class="note" id="ctsn"></p></section>
 </div>
@@ -682,6 +683,11 @@ function jrender(){
  <div class="acts">${x.status=='open'?`<button class="btn w" data-res="${esc(x.id)}|win">فزت</button><button class="btn l" data-res="${esc(x.id)}|loss">خسرت</button>`:`<button class="btn x" data-res="${esc(x.id)}|open">إعادة فتح</button>`}<button class="btn x" data-del="${esc(x.id)}">حذف</button></div></div>`).join('')}
 function showNext(sym){const el=$('jnext');if(!el)return;const c=CTL.find(c=>c.ok&&c.s!=sym&&!TR.some(x=>x.status=='open'&&x.s==c.s));
  el.innerHTML=`<p class="verdict" style="margin:10px 0">${c?`<b>السهم التالي${sym?' بدل '+esc(sym):''}:</b> <b class="sym">${esc(c.s)}</b> (الدرجة ${c.grade||'—'} · ${c.k=='panic'?'هبوط حاد بحجم عالٍ':'كسر قاع 52 أسبوعاً'}) · الآن ${c.cur} · سعر الإشارة ${c.sig} (${sg(c.chg)}) · الهدف ${c.tgt} (+${c.up}%) · الوقف ${c.stop}. ادخل عند الافتتاح ما دام ضمن سعر الدخول. <button class="btn w" data-enter="ct${CTL.indexOf(c)}">دخلت</button>`:'<b>لا يوجد الآن سهم آخر ضمن سعر الدخول.</b> تابع تنبيه الساعتين؛ الأسهم الجديدة تُضاف بعد إغلاق كل يوم.'}</p>`}
+let LAB=[];function renderLab(){if(!$('lab'))return;const b=LAB.find(x=>x.id=='base'),L=LAB.filter(x=>x.id!='base').sort((a,c)=>c.cagr-a.cagr),p=v=>v==null?'—':(v>0?'+':'')+v+'%',VC={'أفضل':'pos','قريبة':'wn','أضعف':'neg'};
+ $('labcount').textContent=L.length?`${L.length} فكرة مختبرة`+(b&&b.at?' · آخر تشغيل '+b.at:''):'';
+ const best=L.filter(x=>x.vd=='أفضل');$('labv').innerHTML=!L.length?'الروبوت لم يختبر شيئاً بعد.':best.length?`<b>وجد ${best.length} فكرة أفضل من القاعدة الحالية:</b> ${best.map(x=>esc(x.name)).join('، ')}. لن تُضاف للأداة قبل أن أراجعها وتوافق.`:'<b>لا فكرة حتى الآن أفضل من القاعدة الحالية.</b> الروبوت مستمر.';
+ const row=(x,cls)=>`<tr${cls?' style="background:var(--panel2)"':''}><td><b>${esc(x.name)}</b>${x.desc?`<div class="note" style="margin:2px 0 0">${esc(x.desc)}</div>`:''}</td><td class="n">${p(x.cagr)}</td><td class="n neg">${x.dd}%</td><td class="n">${p(x.h1)}</td><td class="n">${p(x.h2)}</td><td class="n">${p(x.c0002)}</td><td class="n">${typeof x.win=='number'?x.win+'%':'—'}</td><td class="n">${typeof x.trades=='number'?num(x.trades):'—'}</td><td>${x.vd?`<span class="${VC[x.vd]||''}">${x.vd}</span>`:'المقارنة'}</td></tr>`;
+ $('lab').innerHTML='<tr><th>الفكرة</th><th>العائد السنوي</th><th>أسوأ هبوط</th><th>1996–2011</th><th>2011–2026</th><th>2000–2002</th><th>صفقات رابحة</th><th>صفقات</th><th>الحكم</th></tr>'+(b?row(b,1)+(b.hold?row({name:'شراء أعضاء المؤشر والاحتفاظ',...b.hold,win:'—',trades:'—'},1):''):'')+L.map(x=>row(x)).join('')}
 function alertMsg(m){jl.insertAdjacentHTML('afterbegin',`<p class="none st-loss">${m}</p>`)}
 document.addEventListener('click',async e=>{
  const r=e.target.closest('.tr');if(r&&r.dataset.tl!=null&&!e.target.closest('button')){const i=+r.dataset.tl;TLO=TLO==i?-1:i;renderTL();return}
@@ -707,5 +713,6 @@ jl.innerHTML='<p class="none">جاري تحميل السجل…</p>';
 (async()=>{const db=window.claude?.use?await window.claude.use('db'):null;DB=db;if(!db){jrender();return}
  try{const r=await db.doc('requests/refresh').get();if(r.exists)rfNote(r.data().at)}catch(e){}
  const tm=setTimeout(()=>{if(!TR.length)jl.innerHTML='<p class="none">تعذّر الوصول إلى السجل الآن. حاول لاحقاً.</p>'},10000);
+db.collection('lab').onSnapshot(s=>{LAB=s.docs.map(d=>({id:d.id,...d.data()}));renderLab()},e=>{});
  db.collection('trades').onSnapshot(s=>{clearTimeout(tm);TR=s.docs.map(d=>({id:d.id,...d.data()}));NOPEN=TR.filter(x=>x.status=='open').length;$('n-journal').textContent=NOPEN||'';jrender();renderTrades()},e=>{clearTimeout(tm);jl.innerHTML='<p class="none">تعذّر تحميل السجل.</p>'})})();
 </script>
