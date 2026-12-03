@@ -18,7 +18,7 @@ def get(s):
             ct=contrarian(s,Dd)  # computed here so the daily rows can be dropped
             if FCOLLECT is not None: fake_hist(list(W.values()))
             I=get4h(s)
-            return list(W.values()),ct,(I[0] if I and MK['h4'] else None),[(ny_date(x[0]).isoformat(),x[2],x[3],x[4],x[1]) for x in Dd[-150:]],patterns(s,Dd)+(I[1] if I else []),gaps(s,Dd),dips(s,Dd),schools(s,Dd),pullbacks(s,Dd),tlines(s,Dd),ptraps(s,Dd),mujtaba(s,Dd),launch(s,Dd)
+            return list(W.values()),ct,(I[0] if I and MK['h4'] else None),[(ny_date(x[0]).isoformat(),x[2],x[3],x[4],x[1]) for x in Dd[-150:]],patterns(s,Dd)+(I[1] if I else []),gaps(s,Dd),dips(s,Dd),schools(s,Dd),pullbacks(s,Dd),tlines(s,Dd),ptraps(s,Dd),mujtaba(s,Dd),launch(s,Dd),failb(s,Dd)
         except Exception: pass
 def get4h(s):
     # One hourly download (about 250 days). Returns (4-hour bars for the weekly-level false breakouts, intraday pattern signals).
@@ -816,6 +816,25 @@ def donch(tails):
         if mx>=tg: continue
         out.append(dict(s=s,date=T[sig][0],sig=round(sp,2),cur=round(c[-1],2),chg=round((c[-1]/sp-1)*100,1),tgt=tg,stop=round(sp*0.8,2),up=round((tg/c[-1]-1)*100,1),mx=round(mx,2),age=n-1-sig))
     out.sort(key=lambda x:(not(-8<x['chg'] and x['cur']<=x['sig']*1.02),abs(x['chg'])));return out
+# Failed breakout bought against the breakout traders: a close at a 252-session high within the last 15 sessions, then a
+# close 10%+ under the highest close of those sessions. Robot result (2026-12-04, S&P 500 members since 1996, same
+# harness): 7.4% a year, drawdown -34%, 74% of trades win, target +6.2% (1.5 x its average 60-session gain); every
+# 5-year block positive; random entries with the same count 5.7-6.7%; windows 10-30 and falls 8-15% gave 5.6-8.6%.
+# Weaker than the 20-day low since 2011 (about 6% against 9-14%). Owner: «نبغا نضيف الي حركتها اكبر». Survivors only.
+FB_STATS=dict(d='2026-12-04',cagr=7.4,dd=-34,win=74,tgt=6.2,rnd='5.7% إلى 6.7%',dc=9.0,hold=10.8,per=[12.6,10.8,2.7,6.7,5.6,6.7],lo=5.6,hi=8.6)
+def failb(s,Dd):
+    ny=ny_now()
+    if Dd and ny_date(Dd[-1][0])==ny.date() and (ny.hour,ny.minute)<MK['close']: Dd=Dd[:-1]
+    c=[x[4] for x in Dd];n=len(c)
+    if n<290: return []
+    last=-99;sig=None
+    for i in range(n-40,n):
+        if c[i]<10 or i-last<20: continue
+        if c[i]<=0.9*max(c[i-14:i+1]) and any(c[j]>=max(c[j-251:j+1]) for j in range(i-15,i)): sig=last=i
+    if sig is None or n-1-sig>=10: return []
+    sp=c[sig];tg=round(sp*(1+FB_STATS['tgt']/100),2);mx=max([x[2] for x in Dd[sig+1:]]+[c[-1]])
+    if mx>=tg: return []
+    return [dict(s=s,date=ny_date(Dd[sig][0]).isoformat(),sig=round(sp,2),cur=round(c[-1],2),chg=round((c[-1]/sp-1)*100,1),tgt=tg,stop=round(sp*0.8,2),up=round((tg/c[-1]-1)*100,1),mx=round(mx,2),age=n-1-sig)]
 def ct_extra(cst,tails,P=''):
     S=[s for s in CT_EXTRA.split() if s not in tails]
     with cf.ThreadPoolExecutor(12) as ex: got=list(ex.map(lambda s:(s,_ydaily(s,560)),S))
@@ -1295,10 +1314,10 @@ def run_market(mid,base):
         print(P+'ERROR',f'only {okn} of {len(S)} stocks downloaded (index data: {bool(SPY)})');return None
     MODEL=relearn(FCOLLECT,MODEL,5,FEATS.index('pos'));CMODEL=relearn(COLLECT,CMODEL,3)
     labs={'fake':lab('fake',FCOLLECT,MODEL,5,FEATS.index('pos')),'ct':plab(COLLECT,CMODEL,[x[0] for x in data if x])}
-    fake=[];fake4=[];tails={};pats=[];gps=[];dps=[];scs=[];pbs=[];tls=[];ptr=[];mjs=[];lps=[]
+    fake=[];fake4=[];tails={};pats=[];gps=[];dps=[];scs=[];pbs=[];tls=[];ptr=[];mjs=[];lps=[];fbs=[]
     for s,X in zip(S,data):
         if not X or len(X[0])<260: continue
-        B,ct,X4,tl,pts,gp,dp,sc_,pb_,tl_,pt_,mj_,lp_=X;mjs+=mj_;lps+=lp_;tails[s]=tl;pats+=pts;gps+=gp;dps+=dp;scs+=sc_;pbs+=pb_;tls+=tl_;ptr+=pt_
+        B,ct,X4,tl,pts,gp,dp,sc_,pb_,tl_,pt_,mj_,lp_,fb_=X;fbs+=fb_;mjs+=mj_;lps+=lp_;tails[s]=tl;pats+=pts;gps+=gp;dps+=dp;scs+=sc_;pbs+=pb_;tls+=tl_;ptr+=pt_
         if ct:
             cev+=ct[0];ccand+=ct[2]
             for m,x in ct[1].items():
@@ -1383,6 +1402,7 @@ def run_market(mid,base):
         M['ctall']=[dict(s=e['s'],k=e['cat'].split('|')[1],x=e['cat'].endswith('|x'),d=e['d'],g=e.get('grade'),tgt=e.get('tgt'),entry=(e.get('pt') or {}).get('entry'),ret=(e.get('pt') or {}).get('ret'),st=e['status'],ex=(e.get('pt') or {}).get('exit')) for e in sorted(lg,key=lambda e:e['d'],reverse=True)]
     except Exception as e: print(P+'CTREC_ERROR',str(e)[:120])
     M['dc']=dict(list=dcs,stats=DC_STATS);print(P+'DONCH',len(dcs),'stocks')
+    fbs.sort(key=lambda x:(not(-8<x['chg'] and x['cur']<=x['sig']*1.02),abs(x['chg'])));M['fb']=dict(list=fbs,stats=FB_STATS);print(P+'FAILB',len(fbs),'stocks')
     M['ins']=INSD;M['insstats']=INS_STATS;M['insgrade']=INS_GRADE;M['inscouncil']=INS_COUNCIL
     print(P+'INSIDERS',json.dumps(M['ins'] and dict(mkt=M['ins']['mkt'],on=M['ins']['on'],seen=M['ins']['seen'],list=[{k:v for k,v in x.items() if k!='geo'} for x in M['ins']['list']]),ensure_ascii=False))
     M['trades']=build_trades(M)
@@ -1501,6 +1521,7 @@ def live_prices(M,px):
     upd(M.get('fake',[]),lambda x:x['close'],lambda x:x['T'][0] if x['side']=='دعم' else None,lambda x:(d.date.fromisoformat(x['wk'])+d.timedelta(days=6)).isoformat())
     upd(M.get('fake4',[]),lambda x:x['close'],lambda x:x['T'][0],lambda x:x['wk'][:10],lambda x,cur:cur<x['ext'])
     upd((M.get('dc') or {}).get('list',[]),lambda x:x['sig'],lambda x:x['tgt'],lambda x:x['date'])
+    upd((M.get('fb') or {}).get('list',[]),lambda x:x['sig'],lambda x:x['tgt'],lambda x:x['date'])
     for c in (M.get('ct') or {}).get('cand',[]):
         if c['s'] in px:
             cur=px[c['s']][0];c['cur']=round(cur,2);c['chg']=round((cur/c['sig']-1)*100,1);c['mx']=round(max(c.get('mx',0),cur,hi_after(c['s'],c['date'])),2)
@@ -1538,6 +1559,10 @@ def intraday(out,mid):
         _dc=[c for c in (D[mid].get('dc') or {}).get('list',[]) if c['chg']>-8 and c['cur']<=c['sig']*1.02]
         print('DC_NOW in_range='+str(len(_dc))+' of '+str(len((D[mid].get('dc') or {}).get('list',[])))+' | closest='+(' '.join(f"{c['s']}({c['cur']},{c['chg']:+}%)" for c in sorted(_dc,key=lambda c:abs(c['chg']))[:8]) or '-'))
     except Exception as e: print('DC_NOW_ERROR',str(e)[:100])
+    try:
+        _fl=(D[mid].get('fb') or {}).get('list',[]);_fb=[c for c in _fl if c['chg']>-8 and c['cur']<=c['sig']*1.02]
+        print('FB_NOW in_range='+str(len(_fb))+' of '+str(len(_fl))+' | '+(' '.join(f"{c['s']}({c['cur']},{c['chg']:+}%)" for c in _fb[:8]) or '-'))
+    except Exception as e: print('FB_NOW_ERROR',str(e)[:100])
     try:   # every logged contrarian signal: latest result of the open ones (entry = the paper entry at the next open)
         ca=D[mid].get('ctall') or []
         for x in ca:
