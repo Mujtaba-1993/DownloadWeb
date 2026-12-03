@@ -1363,6 +1363,7 @@ def run_market(mid,base):
             E=[e for e in lg if e['cat']=='ct|'+k];op=[e for e in E if e['status']=='open' and (e.get('pt') or {}).get('ret') is not None]
             rec[k]=dict(n=len(E),w=sum(e['status']=='win' for e in E),l=sum(e['status']=='loss' for e in E),open=sum(e['status']=='open' for e in E),avg=round(sum(e['pt']['ret'] for e in op)/len(op),1) if op else None,under=sum(1 for e in op if e['pt']['ret']<0),since=min([e['first'] for e in E],default=None))
         M['ctrec']=rec;M['ctx']=CT_X;M['ctacct']=CT_ACCT
+        M['ctall']=[dict(s=e['s'],k=e['cat'].split('|')[1],x=e['cat'].endswith('|x'),d=e['d'],g=e.get('grade'),tgt=e.get('tgt'),entry=(e.get('pt') or {}).get('entry'),ret=(e.get('pt') or {}).get('ret'),st=e['status'],ex=(e.get('pt') or {}).get('exit')) for e in sorted(lg,key=lambda e:e['d'],reverse=True)]
     except Exception as e: print(P+'CTREC_ERROR',str(e)[:120])
     M['ins']=INSD;M['insstats']=INS_STATS;M['insgrade']=INS_GRADE;M['inscouncil']=INS_COUNCIL
     print(P+'INSIDERS',json.dumps(M['ins'] and dict(mkt=M['ins']['mkt'],on=M['ins']['on'],seen=M['ins']['seen'],list=[{k:v for k,v in x.items() if k!='geo'} for x in M['ins']['list']]),ensure_ascii=False))
@@ -1514,6 +1515,13 @@ def intraday(out,mid):
         _in=[c['s'] for c in _now if not _ctb.get(c['s'])];_out=[s for s,v in _ctb.items() if v and s not in {c['s'] for c in _now}]
         print('CT_NOW in='+(' '.join(f"{c['s']}({c.get('grade','-')},{c['cur']},{c['chg']:+}%)" for c in _now) or '-')+' | entered='+(' '.join(_in) or '-')+' | left='+(' '.join(_out) or '-'))
     except Exception as e: print('CT_NOW_ERROR',str(e)[:100])
+    try:   # every logged contrarian signal: latest result of the open ones (entry = the paper entry at the next open)
+        ca=D[mid].get('ctall') or []
+        for x in ca:
+            if x['st']=='open' and x.get('entry') and x['s'] in PX: x['cur']=round(PX[x['s']][0],2);x['ret']=round((x['cur']/x['entry']-1)*100,1)
+        r=[x['ret'] for x in ca if x['st']=='open' and x.get('ret') is not None]
+        print('CT_ALL signals=%d won=%d lost=%d open=%d open_up=%d open_down=%d open_avg=%s'%(len(ca),sum(x['st']=='win' for x in ca),sum(x['st']=='loss' for x in ca),sum(x['st']=='open' for x in ca),sum(v>0 for v in r),sum(v<=0 for v in r),('%+.1f%%'%(sum(r)/len(r))) if r else '-'))
+    except Exception as e: print('CT_ALL_ERROR',str(e)[:100])
     if MINEF:   # the owner's open trades from the page's journal (saved by the scheduled task): price, sessions held, warning
         try:
             import glob;mine={}
