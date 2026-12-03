@@ -1560,7 +1560,7 @@ def intraday(out,mid):
         print('DC_NOW in_range='+str(len(_dc))+' of '+str(len((D[mid].get('dc') or {}).get('list',[])))+' | closest='+(' '.join(f"{c['s']}({c['cur']},{c['chg']:+}%)" for c in sorted(_dc,key=lambda c:abs(c['chg']))[:8]) or '-'))
     except Exception as e: print('DC_NOW_ERROR',str(e)[:100])
     try:
-        _fl=(D[mid].get('fb') or {}).get('list',[]);_fb=[c for c in _fl if c['chg']>-8 and c['cur']<=c['sig']*1.02]
+        _ds={c['s'] for c in (D[mid].get('dc') or {}).get('list',[])};_fl=[c for c in (D[mid].get('fb') or {}).get('list',[]) if c['s'] not in _ds];_fb=[c for c in _fl if c['chg']>-8 and c['cur']<=c['sig']*1.02]
         print('FB_NOW in_range='+str(len(_fb))+' of '+str(len(_fl))+' | '+(' '.join(f"{c['s']}({c['cur']},{c['chg']:+}%)" for c in _fb[:8]) or '-'))
     except Exception as e: print('FB_NOW_ERROR',str(e)[:100])
     try:   # every logged contrarian signal: latest result of the open ones (entry = the paper entry at the next open)
