@@ -30,6 +30,9 @@ Read `REPORT.md`. Then, only as needed:
 4. **Monitor** — wrap the client in a script that diffs results (prices, stock, new posts) and run it on a schedule.
 Always test the tool once against the live site and show real output.
 
+## Step 4 (optional) — Footprint of the site's brand/handles
+After recon, if user wants brand footprint (own or authorized): check handles with sherlock/maigret/socialscan, dork search engines. Shortlist + exclusions: `references/osint-tools.md`.
+
 ## Rules
 - Public/observable data only. No login bypass, no brute force, no exploiting vulnerabilities, no DoS — keep request rates low (≥1s between calls).
 - If keys/secrets are found, report them to the user; do not use secret keys against the service.
