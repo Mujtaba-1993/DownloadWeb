@@ -64,3 +64,6 @@ mkdir -p ~/tools/sep && cp -r "$KD"/tools/sep/* ~/tools/sep/ && cp "$KD"/tools/g
 [ -d ~/tools/sep/demucs ] || git clone -q --depth 1 https://github.com/facebookresearch/demucs.git ~/tools/sep/demucs || true
 [ -d ~/tools/sep/julius ] || git clone -q --depth 1 https://github.com/adefossez/julius.git ~/tools/sep/julius || true
 [ -s ~/tools/sep/htdemucs.th ] || curl -sfL -o ~/tools/sep/htdemucs.th https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th || true
+
+# --- tinytools deps (rembg bg removal, HEIC, PDF), added 2026-12-05 ---
+pip install -q rembg onnxruntime pypdf pillow-heif img2pdf >/dev/null 2>&1 || true
