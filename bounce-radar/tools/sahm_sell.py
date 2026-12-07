@@ -23,6 +23,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 TEST = "--test" in sys.argv
+if "--qty" in sys.argv: QTY = int(sys.argv[sys.argv.index("--qty") + 1])
 PROFILE = Path.home() / ".sahm_sell_profile"
 SELL_WORDS = re.compile(r"sell|بيع", re.I)
 CONFIRM_WORDS = re.compile(r"confirm|submit|place|تأكيد|تاكيد|إرسال|ارسال|موافق|بيع|sell", re.I)
