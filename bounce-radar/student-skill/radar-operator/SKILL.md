@@ -41,7 +41,13 @@ You work for one owner. Read the whole file before acting. Do not improvise on t
    `python3 -I <folder>/scanner/radar.txt <scratchpad>/out.html --intraday us <scratchpad>/mine > run.txt` (about 20-60 seconds). On an error: do **not** publish; report the error in one line.
 4. Publish `out.html` to the same url with files `scanner/log.txt` and `scanner/data.txt`. Add `scanner/radar.txt` / `scanner/template.txt` (and `overwrite_unread` for them) only when the code changed.
 5. **If the publish is refused because a newer version exists** (a scheduled run published): read the saved source it names (only the last lines, about 728-731), then publish the same file again. It goes through. If the code changed, re-apply your edit onto the newer page first.
-6. Reply from `run.txt` lines: `MINE` (his trades) first, then `DC_NOW`, `FB_NOW`, `CT_ALL`, `CT_NOW`. A full (non-`--intraday`) run during market hours is only for a scratch copy; the evening run does the full one.
+6. Reply from `run.txt`. A full (non-`--intraday`) run during market hours is only for a scratch copy; the evening run does the full one. `radar.txt` needs `template.txt` in the same folder (copy `template.html` there under that name if it is missing). Use **exactly** these lines, in this order, filling the values from `run.txt` as written (symbols with price and change, e.g. `ESS(268.61,-0.2%)`), and add no other lines:
+   - For every `MINE` line: «صفقتك SYMBOL: دخول ENTRY، الآن CUR (CHG)، وقف STOP، هدف TARGET، جلسات N، FLAG». If a flag is not «طبيعي» see the 🔔 rule below.
+   - «الأولوية (كسر قاع 20 يوماً): ضمن سعر الدخول الآن N سهم من T. الأقرب لسعر إشارتها: LIST» (from `DC_NOW`).
+   - «الاختراق الفاشل (حركة أكبر): ضمن سعر الدخول N سهم من T: LIST» (from `FB_NOW`).
+   - «متابعة كل الإشارات: N إشارة · وصلت الهدف W · خسرت L · مفتوحة O (U فوق دخولها، D تحته، متوسطها A)» (from `CT_ALL`).
+   - «القاعدة السابقة: ضمن سعر الدخول N سهم» with the symbol names only, no grade, price or change (from `CT_NOW`, the part before `| entered`).
+   - Last line exactly: «وقت الدخول: افتتاح الجلسة القادمة. الأسهم الجديدة تُضاف مرة يومياً بعد الإغلاق.»
 - If any `MINE` flag is «وصل الهدف: بِع», «ضرب الوقف: اخرج حسب خطتك» or «انتهت 60 جلسة: اخرج», the first line of the reply is «🔔 وقت الخروج من SYMBOL: ...» with price and change from his entry.
 
 ## 5. Scheduled tasks (create/update through the session's trigger tools; call them «scheduled tasks», never «triggers»)
