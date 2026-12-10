@@ -1580,7 +1580,8 @@ def intraday(out,mid):
                 if not B: print('MINE',t['s'],'no price');continue
                 cur=B[-1][4];e=float(t['entry']);st=float(t.get('stop') or 0);tg=float(t.get('level') or 0)
                 days=sum(1 for x in B if ny_date(x[0]).isoformat()>(t.get('opened') or '')[:10]);chg=round((cur/e-1)*100,1)
-                fl=('ضرب الوقف: اخرج حسب خطتك' if st and cur<=st else 'وصل الهدف: بِع' if tg and cur>=tg else 'انتهت 60 جلسة: اخرج' if days>=60
+                aft=[x for x in B if ny_date(x[0]).isoformat()>(t.get('opened') or '')[:10]];hi=max([x[2] for x in aft]+[cur]);lo=min([x[3] for x in aft]+[cur])
+                fl=('ضرب الوقف: اخرج حسب خطتك' if st and lo<=st else 'وصل الهدف: بِع' if tg and hi>=tg else 'انتهت 60 جلسة: اخرج' if days>=60
                     else 'قريب من الوقف' if st and cur<=st*1.03 else 'قريب من الهدف' if tg and cur>=tg*0.97 else 'نزل 10%+ تحت دخولك' if chg<=-10 else 'طبيعي')
                 mine[t['s']]={'cur':round(cur,2),'chg':chg,'days':days,'flag':fl,'at':ny_now().strftime('%H:%M')}
                 print(f"MINE {t['s']} entry={e} cur={cur:.2f} chg={chg:+}% stop={st or '-'} target={tg or '-'} sessions={days} flag={fl}")
