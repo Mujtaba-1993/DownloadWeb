@@ -1,0 +1,728 @@
+<title>رادار الارتدادات</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: a trading desk. One ranked blotter of today's setups is the first screen; each row opens a chart with
+   entry, stop and target drawn on it. Evidence, performance and the journal live in their own tabs. */
+:root{--bg:#0a0d0c;--panel:#111614;--panel2:#161c19;--line:#222b27;--fg:#e7ece9;--mut:#8b9690;--dim:#5d6862;
+--acc:#76b900;--up:#76b900;--dn:#f0506e;--warn:#e0a43a;--info:#5fb3d4;
+--f:"IBM Plex Sans Arabic",system-ui,sans-serif;--m:"IBM Plex Mono",ui-monospace,monospace;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--f);font-size:14px;line-height:1.55}
+.w{max-width:1080px;margin:0 auto;padding-block:18px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+.w>*{min-width:0}
+h1{font-size:19px;font-weight:700;margin:0;letter-spacing:.2px}h1 b{color:var(--acc)}
+h2{font-size:15px;font-weight:600;margin:0}
+.sub{color:var(--mut);margin:2px 0 0;font-size:12.5px}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg button{font:inherit;font-size:13px;font-weight:600;padding:7px 14px;border:0;background:transparent;color:var(--mut);cursor:pointer}
+.seg button+button{border-inline-start:1px solid var(--line)}
+.seg button.on{background:var(--acc);color:#0a0d0c}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.kpi{background:var(--panel);padding:10px 14px;min-width:0}.kpi i{display:block;font-style:normal;font-size:11.5px;color:var(--mut)}.kpi b{font-family:var(--m);font-size:19px;font-weight:600}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;overflow-x:auto}
+.tabs button{font:inherit;font-size:13.5px;font-weight:600;padding:10px 14px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mut);cursor:pointer;white-space:nowrap}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--acc)}
+.tab{display:grid;gap:14px;min-width:0}.tab[hidden]{display:none}.tab>*{min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.ph{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+tr.hl td{background:color-mix(in srgb,var(--acc) 12%,transparent)}.mjc{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:8px}.mjc header{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}.mjc header b{font-family:var(--m);font-size:16px}.mjf{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut)}.mjf b{color:var(--fg);font-family:var(--m);font-weight:600}.mjr{margin:0;padding-inline-start:20px;display:grid;gap:5px;font-size:13.5px}.g-A{color:var(--up);border-color:var(--up)}.g-C{color:var(--dn);border-color:var(--dn)}
+.ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.ideas button{font:inherit;font-weight:600;padding:14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);cursor:pointer;text-align:start}.ideas button:hover{border-color:var(--acc)}.xb{display:inline-block;font-size:10.5px;padding:0 5px;border-radius:4px;border:1px solid var(--line);color:var(--mut);margin-inline-start:5px}
+.note{color:var(--mut);font-size:12.5px;margin:6px 0 0}.none{color:var(--mut);margin:0;padding:8px 0}
+.pos{color:var(--up)}.neg{color:var(--dn)}.wn{color:var(--warn)}
+/* risk bar */
+.risk{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end}
+.risk label{display:grid;gap:3px;font-size:11.5px;color:var(--mut)}
+.risk input{font:500 14px var(--m);width:130px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;direction:ltr;text-align:right}
+.risk .out{font-size:12.5px;color:var(--mut);flex:1;min-width:200px}
+/* blotter */
+.bl{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.hd,.tr{display:grid;grid-template-columns:34px minmax(150px,1.7fr) repeat(6,minmax(74px,1fr));gap:0 10px;align-items:center;padding:9px 12px}
+.hd{background:var(--panel2);font-size:11.5px;color:var(--mut);font-weight:600}.hd .nv{font-family:var(--f);font-size:11.5px;direction:rtl;text-align:left}
+.tr{border-top:1px solid var(--line);cursor:pointer;transition:background .15s}.tr:hover,.tr.open{background:var(--panel2)}
+.tr .rk{font-family:var(--m);color:var(--dim)}
+.sy b{font-family:var(--m);font-size:15px;font-weight:600;color:var(--fg)}.sy .nm{display:block;font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-block;font-size:11px;font-weight:600;padding:0 7px;border-radius:4px;border:1px solid var(--line);color:var(--mut);margin-inline-start:6px;vertical-align:1px;white-space:nowrap}
+.chip.t-fake,.chip.t-fake4{color:var(--info);border-color:#27485a}.chip.t-pat,.chip.t-pat4,.chip.t-pat1{color:var(--warn);border-color:#57431d}.chip.t-gap{color:var(--dn);border-color:#5a2632}.chip.t-ct{color:var(--acc);border-color:#35500a}
+.nv{font-family:var(--m);font-size:13.5px;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}.nv i{display:none;font-style:normal;font-family:var(--f);font-size:10.5px;color:var(--mut);direction:rtl}.nv small{display:block;font-size:11px;color:var(--mut)}
+.nv.neg small,.nv.pos small{color:inherit;opacity:.85}
+.cf{display:inline-block;width:38px;height:4px;border-radius:2px;background:var(--line);vertical-align:middle;margin-inline-start:6px;overflow:hidden}.cf u{display:block;height:100%;background:var(--acc)}
+.tx{border-top:1px solid var(--line);background:#0d1110;padding:12px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr);gap:14px}.tx[hidden]{display:none}
+.tx svg{width:100%;height:auto;display:block;max-width:100%;direction:ltr}
+.facts{display:grid;gap:6px;align-content:start;font-size:13px}.facts div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:5px}.facts span{color:var(--mut)}.facts b{font-family:var(--f);font-weight:600;font-variant-numeric:tabular-nums;direction:ltr;text-align:left}
+.btn{font:inherit;font-size:13px;font-weight:600;padding:7px 14px;border-radius:6px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer;transition:background .15s}
+.btn:hover{background:#76b9001f}.btn.w{border-color:var(--up);color:var(--up)}.btn.l{border-color:var(--dn);color:var(--dn)}.btn.x{border-color:var(--line);color:var(--mut)}.btn:disabled{opacity:.5}
+.more{width:100%;margin-top:10px;border-color:var(--line);color:var(--mut)}
+/* shared pieces for evidence / performance */
+details.panel>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}details.panel>summary::after{content:"▾";color:var(--mut)}details.panel[open]>summary{margin-bottom:10px}
+.tb{overflow-x:auto}tr.gold td{border-top:2px solid #d4af37;border-bottom:2px solid #d4af37}tr.gold td:first-child{border-inline-start:2px solid #d4af37}tr.gold td:last-child{border-inline-end:2px solid #d4af37}.tb.stk{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:8px}.tb.stk th{position:sticky;top:0;background:var(--panel2);z-index:2}.tb.stk td:first-child,.tb.stk th:first-child{position:sticky;inset-inline-start:0;background:var(--panel);z-index:1}.tb.stk th:first-child{z-index:3;background:var(--panel2)}.tb.stk .btn{padding:4px 8px;font-size:11.5px;white-space:nowrap}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:center;font-size:12.5px}th{color:var(--mut);font-weight:600;font-size:11.5px}td:first-child,th:first-child{text-align:right}td.n{font-family:var(--m)}
+ul{margin:8px 0 0;padding-inline-start:18px;color:var(--mut);font-size:12.5px}li{margin:3px 0}li b{color:var(--fg)}
+.fi{border-top:1px solid var(--line);padding-block:9px}.fi:first-child{border-top:0}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px 12px;margin-top:6px;font-family:var(--m);font-size:13px}.fg span{direction:ltr;text-align:right}.fg i{display:block;font-style:normal;font-size:11px;color:var(--mut);font-family:var(--f);direction:rtl}
+.pill{display:inline-block;padding:0 8px;border-radius:4px;font-size:11.5px;font-weight:600;border:1px solid currentColor}
+.sym{font-family:var(--m);font-size:15px;font-weight:600}
+.jr{border-top:1px solid var(--line);padding-block:10px;display:grid;gap:6px}.jr .acts{display:flex;gap:8px;flex-wrap:wrap}.st-open{color:var(--warn)}.st-win{color:var(--up)}.st-loss{color:var(--dn)}
+.tg{display:flex;flex-wrap:wrap;gap:4px 14px;font-family:var(--m);font-size:13px}.tg i{font-style:normal;color:var(--mut);font-family:var(--f);font-size:11.5px}
+.sup{color:var(--up)}.res{color:var(--dn)}.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:8px}.k b{direction:ltr;text-align:right;display:block;font-family:var(--m);font-size:19px}.k span{font-size:12px;color:var(--mut)}
+.chip.t-dip{color:var(--acc);border-color:#35500a}.chip.t-sch{color:var(--info);border-color:#27485a}.rfb{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin:8px 0 0}.lg span{display:inline-flex;align-items:center;gap:5px}.lg i{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}.lg i.ln{height:3px;width:14px;border-radius:0}.lg i.rg{background:transparent!important;border:2px solid}
+.tabs .cnt{display:inline-block;min-width:18px;margin-inline-start:6px;padding:0 5px;border-radius:9px;background:var(--line);color:var(--fg);font:600 11px/18px var(--m);text-align:center}.tabs .cnt:empty{display:none}.tabs button.on .cnt{background:var(--acc);color:#0a0d0c}
+h2 .cnt{font:600 12px var(--m);color:var(--mut)}
+.risk.bar{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;align-items:center}.risk.bar label{display:flex;align-items:center;gap:8px}.risk.bar input{width:104px;padding:5px 8px}.risk.bar[hidden]{display:none}
+.lead{margin:0 0 12px;color:var(--mut);font-size:13px}.verdict{margin:12px 0 0;padding:10px 12px;border-inline-start:3px solid var(--warn);background:var(--panel2);border-radius:6px;font-size:13px;line-height:1.7}
+.lead b{color:var(--fg)}.chip.md{color:var(--acc);border-color:#35500a}.chip.t-pt{color:var(--acc);border-color:#35500a}.tgbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 12px;font-size:13px;color:var(--mut)}.tgbar .seg button{padding:5px 11px;font-family:var(--m)}.chip.gA{color:#0a0d0c;background:var(--acc);border-color:var(--acc)}.chip.gB{color:var(--info);border-color:#27485a}.chip.gC{color:var(--mut)}.chip.wk{color:var(--warn);border-color:#57431d}.chip.t-tl{color:var(--info);border-color:#27485a}
+details.how{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}details.how>summary{cursor:pointer;color:var(--mut);font-size:12.5px;font-weight:600}
+.why{margin:0 0 10px;font-size:13px;line-height:1.7}.why b{color:var(--fg)}
+.chip.t-pb{color:var(--acc);border-color:#35500a}h3{font-size:13.5px;font-weight:600;margin:14px 0 6px}
+.tr.miss{opacity:.5}.fold{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-top:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:8px;color:var(--mut);font-size:12.5px}.fold b{color:var(--fg)}
+.stale{margin-bottom:10px;padding:10px 12px;border:1px solid var(--dn);border-radius:8px;color:var(--dn);font-weight:600;font-size:13px;background:#f0506e14}.none.big{font-size:15px;color:var(--fg);padding:18px 0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:760px){
+ .hd{display:none}
+ .tr{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:12px}
+ .tr .rk{display:none}.tr .sy{grid-column:1/-1}
+ .nv i{display:block}
+ .tx{grid-template-columns:minmax(0,1fr)}
+ .risk input{width:100%}.risk label{flex:1;min-width:120px}.risk.bar .out{display:none}.risk.bar label{font-size:11px}.tabs button{padding:10px 11px;font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div class="w" dir="rtl">
+<header class="top"><div><h1>رادار <b>الارتدادات</b></h1><p class="sub" id="sub"></p></div>
+<div class="rfb"><button class="btn" id="rf">↻ تحديث</button><span class="note" id="rfn" style="margin:0"></span></div>
+</header>
+
+<nav class="tabs" role="tablist"><button data-go="ct">عكس المتداولين<span class="cnt" id="n-ct"></span></button><button data-go="journal">سجلي<span class="cnt" id="n-journal"></span></button><button data-go="ideas">أفكار</button></nav>
+
+<div class="risk bar" id="riskbar"><label>رأس المال<input id="cap" inputmode="decimal" autocomplete="off"></label><label>المخاطرة لكل صفقة %<input id="rsk" inputmode="decimal" autocomplete="off"></label><div class="out" id="rout"></div></div>
+
+<div class="tab" data-tab="tl">
+<section class="panel"><div class="ph"><h2>الفخاخ: كسر كاذب ثم رجوع</h2><span class="note" id="tlcount" style="margin:0"></span></div>
+<p class="lead"><b>فخ النمط:</b> وتد هابط أو مثلث كسر خطه السفلي ثم أغلق داخله من جديد. <b>فخ الترند:</b> سهم كسر خط ترند صاعد ثم أغلقت شمعة يومية كاملة فوقه بـ 1% أو أكثر. الصفقة تظهر بعد إغلاق الرجوع فقط، والشارت يوضّح الخطوط والكسر والرجوع.</p>
+<div id="tll"></div><button class="btn more" id="tlmore" hidden></button></section>
+<section class="panel"><div class="ph"><h2>اختبار فخ النمط <span class="chip md">ميزة متوسطة</span></h2><span class="note" id="ptn" style="margin:0"></span></div>
+<div class="kp" id="ptkp"></div><p class="verdict" id="ptverdict"></p>
+<details class="how"><summary>تفاصيل الاختبار</summary>
+<h3>الأنماط التي تضيق (معروضة)</h3><div class="tb"><table id="pttyp"></table></div>
+<h3>بقية الأنماط (غير معروضة)</h3><div class="tb"><table id="ptoth"></table></div>
+<h3>حسب الفترة</h3><div class="tb"><table id="ptper"></table></div>
+<ul id="pttests"></ul></details></section>
+<section class="panel"><div class="ph"><h2>اختبار فخ الترند <span class="chip wk" id="tlv"></span></h2><span class="note" id="tln" style="margin:0"></span></div>
+<div class="kp" id="tlkp"></div><p class="verdict" id="tlverdict"></p>
+<details class="how"><summary>تفاصيل الاختبارات</summary>
+<h3>على كل فريم</h3><div class="tb"><table id="tltf"></table></div>
+<h3>حسب الفترة (اليومي)</h3><div class="tb"><table id="tlper"></table></div>
+<h3>هل الفخ نفسه هو مصدر الربح؟</h3><div class="tb"><table id="tlcmp"></table></div>
+<ul id="tltests"></ul></details></section>
+</div>
+
+<div class="tab" data-tab="ct" hidden>
+<section class="panel"><div class="ph"><h2>الأولوية الآن: كسر قاع 20 يوماً (يبيعه متداولو الترند ونحن نشتري)</h2><span class="note" id="dccount" style="margin:0"></span></div><p class="verdict" id="dcv" style="margin:0 0 10px"></p><div class="tb stk"><table id="dcl"></table></div><p class="note">الإشارة: إغلاق السهم تحت أدنى إغلاق في الـ20 جلسة السابقة (إشارة بيع عند متداولي الترند). أسهم S&P 500 فقط، آخر 10 جلسات. الدخول افتتاح الجلسة التالية ما دام السهم من 8% تحت سعر الإشارة إلى 2% فوقه. الهدف +4.4% من سعر الإشارة، الوقف 20% تحته، والخروج بعد 60 جلسة إن لم يصل. الإطار الذهبي: السهم حقق أيضاً شرط «الاختراق الفاشل». في الاختبار لم يرفع ذلك الفرصة بشكل ثابت، فهو للعلم فقط. الأرقام من البيانات التاريخية وليست ضماناً.</p></section>
+<section class="panel"><div class="ph"><h2>الاختراق الفاشل: حركة أكبر (+6.2%)</h2><span class="note" id="fbcount" style="margin:0"></span></div><p class="verdict" id="fbv" style="margin:0 0 10px"></p><div class="tb stk"><table id="fbl"></table></div><p class="note">الإشارة: السهم أغلق عند قمة سنة خلال آخر 15 جلسة، ثم أغلق 10% أو أكثر تحت أعلى إغلاق فيها. متداولو الاختراق خرجوا بخسارة، ونحن نشتري. أسهم S&P 500 فقط، آخر 10 جلسات. الدخول افتتاح الجلسة التالية ما دام السهم من 8% تحت سعر الإشارة إلى 2% فوقه. الهدف +6.2%، الوقف 20% تحت سعر الإشارة، والخروج بعد 60 جلسة. إشاراتها قليلة (نحو 150 في السنة)، فقد يكون الجدول فارغاً. السهم الموجود في قسم الأولوية لا يتكرر هنا. الأرقام من الماضي وليست ضماناً.</p></section>
+<section class="panel"><details id="ctold"><summary style="cursor:pointer;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><h2 style="display:inline;margin:0">القاعدة السابقة: هبوط حاد وقاع 52 أسبوعاً (اضغط للفتح)</h2><span class="note" id="ctcount" style="margin:0"></span></summary><div style="margin-top:10px">
+<p class="lead">إشارتان فقط: <b>هبوط حاد بحجم عالٍ</b> (السهم نزل 7% أو أكثر في يوم بحجم تداول 2.5 ضعف المعتاد) و<b>كسر قاع 52 أسبوعاً</b>. الناس تبيع، ونحن نشتري. الاحتفاظ حتى الهدف أو 60 جلسة. الدرجة من نموذج الأداة: A الأقوى.</p>
+<p class="verdict" id="ctrec" style="margin:0 0 10px"></p><p class="verdict" id="cttime" style="margin:0 0 10px"></p>
+<div class="seg" id="ctf" style="margin-bottom:8px;flex-wrap:wrap;max-width:100%"></div>
+<div class="tb stk"><table id="ctl"></table></div><p class="note" id="ctnote"></p></div></details></section>
+<section class="panel"><div class="ph"><h2>متابعة كل الإشارات: دخلتها أو لا</h2><span class="note" id="cacount" style="margin:0"></span></div><p class="verdict" id="casum" style="margin:0 0 10px"></p><div class="tb stk"><table id="caall"></table></div><p class="note">كل سهم ظهر في الجدول يُسجَّل تلقائياً كصفقة وهمية: الدخول افتتاح الجلسة التالية للإشارة، والخروج عند الهدف أو بعد 60 جلسة. الأسعار تتحدث كل ساعتين.</p></section>
+<section class="panel"><div class="ph"><h2>روبوت البحث عن استراتيجيات مشابهة</h2><span class="note" id="labcount" style="margin:0"></span></div><p class="verdict" id="labv" style="margin:0 0 10px"></p><div class="tb stk"><table id="lab"></table></div><p class="note">كل ليلة يختبر الروبوت فكرتين جديدتين من نوع «اشترِ وقت الخوف» كحساب كامل منذ 1996 (10 صفقات معاً، هدف 1.5 ضعف متوسط صعود الإشارة، وقف 20%، 60 جلسة)، ويقارنها بالقاعدة الحالية بنفس الطريقة. «أفضل» تعني أنها تفوقت في العائد وفي نصفي التاريخ معاً. الأرقام سقف أعلى لأن الشركات المشطوبة ليست في البيانات.</p></section>
+<section class="panel"><div class="ph"><h2>القاعدة كحساب كامل منذ 1996</h2></div><p class="verdict" id="ctav" style="margin:0 0 10px"></p><div class="tb"><table id="ctacct"></table></div><p class="note" id="ctan"></p></section>
+<section class="panel"><div class="ph"><h2>نتيجة الدراسة</h2></div><div class="tb"><table id="ctstudy"></table></div><p class="note" id="ctsn"></p></section>
+</div>
+<div class="tab" data-tab="ideas" hidden>
+<section class="panel"><div class="ph"><h2>أفكار</h2></div>
+<p class="lead">كل الأقسام الأخرى هنا. ما زالت تعمل وتُحدَّث وتُسجَّل صفقاتها الوهمية في الخلفية، لكنها ليست تركيزنا.</p>
+<div class="ideas"><button data-open="tl">الفخاخ<span class="cnt" id="n-tl"></span></button><button data-open="mj">نظرية مجتبى<span class="cnt" id="n-mj"></span></button><button data-open="ins">شراء المدراء<span class="cnt" id="n-ins"></span></button><button data-open="trades">الإشارات المدروسة<span class="cnt" id="n-trades"></span></button><button data-open="book">تداول Claude<span class="cnt" id="n-book"></span></button><button data-open="fx">الفوركس<span class="cnt" id="n-fx"></span></button><button data-open="ev">الأدلة والأداء</button></div></section>
+</div>
+<div class="tab" data-tab="mj" hidden>
+<section class="panel"><div class="ph"><h2>نظرية مجتبى <span class="chip wk">قيد القياس</span></h2><span class="note" id="mjcount" style="margin:0"></span></div>
+<p class="lead">خط نازل مرسوم على الارتدادات الصغيرة. كل مرة تغلق شمعة يومية فوقه بعد أن كان السعر تحته تُعدّ <b>نقطة شراء</b>. الأداة ترسم الخط من الماضي فقط وتفحص شروط الكسر. <b>الدرجة A</b>: كسر هادئ والسوق تحت متوسط 200 يوم. <b>B</b>: كسر هادئ والسوق فوق متوسطه. <b>C</b>: كسر عنيف، لا تدخل.</p>
+<p class="note" style="margin:0 0 8px">في الشارت: الخط الأزرق = خطك، الدوائر الصفراء = الارتدادات التي يمرّ عليها، المثلث الأخضر = نقطة شراء قوية سابقة والصعود بعدها، النقطة الحمراء = كسر ضعيف، الدائرة الوردية = الكسر الحالي.</p>
+<p class="verdict" id="mjp" style="margin:0 0 10px"></p>
+<h3>كسرت الخط الآن</h3><div id="mjb"></div>
+<h3>تحت الخط وتنتظر الكسر</h3><p class="note" style="margin:0 0 6px">خط أعطى نقطتي شراء قويتين على الأقل، والسعر تحته بأقل من 8%. الدخول عند أول إغلاق يومي فوق السعر المكتوب، بشرط أن يكون الكسر هادئاً.</p><div id="mjw"></div><button class="btn more" id="mjmore" hidden></button></section>
+<section class="panel"><div class="ph"><h2>خط نقاط الانطلاق <span class="chip wk">لا ميزة مثبتة</span></h2><span class="note" id="lpcount" style="margin:0"></span></div>
+<p class="lead">فكرتك: نحوّط القيعان التي بدأ منها صعود كبير (8 حركات يومية أو أكثر)، نرسم خطاً يمرّ عليها ونمدّه، وحين يرجع السعر للخط نشتري. في الدراسة نجح الرجوع للخط 51% من 11,651 حالة، أي مثل رمي العملة، فاعتبره للمتابعة.</p>
+<p class="note" id="lpp" style="margin:0 0 8px"></p>
+<h3>رجعت للخط الآن</h3><div id="lpb"></div>
+<h3>قريبة من الخط</h3><div id="lpw"></div><button class="btn more" id="lpmore" hidden></button>
+<div class="tb" style="margin-top:10px"><table id="lps"></table></div></section>
+<section class="panel"><div class="ph"><h2>متى تدخل: الشروط</h2></div>
+<ol class="mjr"><li>خط نازل يمرّ على 6 ارتدادات صغيرة أو أكثر في آخر 220 جلسة.</li><li>آخر 3 إغلاقات قبل الكسر تحت الخط.</li><li>شمعة يومية تغلق فوق الخط. الدخول من افتتاح الجلسة التالية.</li>
+<li><b>الكسر هادئ</b>، أي لا يوجد أي واحد من هذه: شمعة الكسر أكبر من حركتين يوميتين ونصف، إغلاق أعلى من الخط بحركة ونصف، فجوة افتتاح بحركة يومية كاملة، حجم تداول مرتين ونصف المعتاد، صعود 4 حركات في 5 أيام قبل الكسر، منطقة واسعة قبل الكسر (7 حركات في 10 أيام)، أو سعر لم ينزل تحت الخط حركة واحدة على الأقل أو نزل تحته 6 حركات.</li>
+<li>الأفضل أن يكون مؤشر S&P 500 تحت متوسط 200 يوم.</li><li>الهدف والوقف المقاسان في الدراسة: حركتان يوميتان للأعلى أو للأسفل من سعر الدخول.</li></ol>
+<h3>نتيجة الدراسة</h3><div class="tb"><table id="mjs"></table></div>
+<h3>نفس النظرية على فريمات أصغر (أسهم S&P 500، 2025–2026)</h3><div class="tb"><table id="mjtf"></table></div>
+<p class="note" id="mjn"></p></section>
+</div>
+<div class="tab" data-tab="book" hidden>
+<section class="panel"><div class="ph"><h2>تداول Claude <span class="chip wk">حساب وهمي</span></h2><span class="note" id="bkcount" style="margin:0"></span></div>
+<p class="lead">حساب وهمي أديره أنا بقواعد مكتوبة، بدأ يوم <span id="bkstart"></span> برأس مال <span id="bkcap"></span> دولار. لا يوجد فيه مال حقيقي. أطبّق فيه ما تعلّمته من دراساتنا، وأعدّل القواعد كلما درست مدرسة جديدة واختبرتها.</p>
+<div class="kp" id="bkkp"></div>
+<h3>صفقات مفتوحة</h3><div class="tb"><table id="bko"></table></div>
+<h3>تنتظر الدخول عند الافتتاح القادم</h3><div class="tb"><table id="bkp"></table></div>
+<h3>صفقات منتهية</h3><div class="tb"><table id="bkc"></table></div></section>
+<section class="panel"><div class="ph"><h2>قواعدي</h2><span class="note" id="bkv" style="margin:0"></span></div><ol class="mjr" id="bkr"></ol>
+<h3>الأنواع التي أتداولها الآن</h3><p class="note" id="bkt" style="margin:0"></p></section>
+<section class="panel"><div class="ph"><h2>ما تعلّمته حتى الآن</h2></div>
+<ol class="mjr"><li><b>الشكل وحده لا يكفي.</b> اختبرت خطوط الترند والقنوات والمثلثات وفيبوناتشي والمستويات والدعم المتكرر على آلاف الأسهم: كلها قريبة من 50%.</li>
+<li><b>حالة السوق أهم من الشارت.</b> نفس الإشارة تنجح أكثر حين يكون السوق تحت متوسط 200 يوم (الخوف)، وتضعف حين يكون فوقه.</li>
+<li><b>الكسر الهادئ أفضل من العنيف.</b> الشمعة الكبيرة والفجوة والحجم الانفجاري علامات ضعف: 48% مقابل 53%.</li>
+<li><b>الخط الواضح للجميع أضعف.</b> خط عليه 6 إلى 8 ارتدادات أفضل من خط عليه 12.</li>
+<li><b>الخسائر تأتي مجتمعة.</b> حين تفشل عدة إشارات في نفس الأيام، التالية تفشل غالباً. لهذا أحدّد عدد الصفقات الجديدة في اليوم.</li>
+<li><b>لا مضاعفة بعد الخسارة.</b> خمس خسائر متتالية لا ترفع فرصة السادسة.</li>
+<li><b>اتبع من يملك المعلومة وقت الخوف.</b> شراء مدراء الشركات حين السوق نازل 5% أو أكثر تحت متوسطه هو أقوى ما قسناه.</li>
+<li><b>الفريمات الصغيرة والفوركس</b> لم تُظهر أفضلية في أي اختبار.</li>
+<li><b>القياس قبل المال.</b> لا مال حقيقي قبل 20 صفقة وهمية منتهية بنسبة قريبة من الدراسة.</li>
+<li><b>طرق مشاهير السوشل ميديا.</b> قرأت نص ثلاثة فيديوهات واختبرت قواعدها كما قيلت، على أسهم السيولة منذ 2012. Rayner Teo (ارتداد من متوسط 50 بشمعة انعكاسية، وقف تحت القاع، خروج قبل القمة): 31,928 صفقة، متوسط ‎+0.06 من المخاطرة، ربح صغير جداً. Ross Cameron (سهم 2 إلى 20 دولاراً صاعد 10% بحجم 5 أضعاف): طريقته داخل اليوم، وشراؤه في اليوم التالي يخسر ‎-0.03. نموذج Minervini (ترند صاعد قوي، انكماشات تضيق، اختراق بحجم، وقف تحت الانكماش، هدف 3 أضعاف المخاطرة): 1,311 صفقة، متوسط ‎+0.21 من المخاطرة وموجب في الفترات الأربع، لكن الشراء في أي يوم لسهم بنفس الترند القوي يعطي ‎+0.12، فأغلب الربح من قوة الترند نفسها. فيديوهات Qullamaggie وICT لم تُقرأ، واختبرت قواعدهما المعروفة فقط: 50.3% و52.5%.</li>
+<li><b>سبعة فيديوهات أخرى بحثت عنها وقرأتها بنفسي.</b> اختبرت قواعدها كما قيلت على أسهم السيولة منذ 2012، وقارنتها بمجرد حمل السهم (‎+0.078% في اليوم). RSI-2 لـ Larry Connors (سهم فوق متوسط 200 ومؤشر RSI القصير تحت 5، خروج فوق متوسط 5 أيام): يربح 65% من الصفقات و‎+0.42% في 5 أيام، أي ‎+0.082% في اليوم، مثل حمل السهم. السلاحف (قمة 55 يوماً): ‎+0.024% في اليوم. MACD لـ Trading Rush: ‎+0.028%. Oliver Kell (من فيديو عربي): ‎+0.028%. صندوق Darvas: ‎+0.019%. Adam Khoo (ارتداد من متوسط 50 مع تشبع بيعي): ‎-0.019%. Humbled Trader (فجوة صاعدة): ‎-0.017%. لا واحدة منها تفوقت على حمل السهم.</li></ol>
+<h3>ما سأدرسه بعد ذلك</h3>
+<ol class="mjr"><li>الزخم كمحفظة: شراء أقوى الأسهم في 12 شهراً وتدويرها شهرياً (اختراقات Minervini وQullamaggie اختبرتها وفشلت كإشارة دخول منفردة).</li><li>ما بعد إعلان الأرباح: السهم الذي يفاجئ السوق يكمل في نفس الاتجاه.</li><li>تتبع الترند بقواعد السلاحف (Turtles) والخروج بالمتوسطات.</li><li>الارتداد السريع من التشبع البيعي (RSI قصير).</li><li>وايكوف والحجم: التجميع والتصريف.</li><li>الأخبار والاقتصاد: الفائدة والتضخم وأيام البيانات.</li><li>إدارة المال: كيلي ونصف كيلي وحدّ السحب.</li></ol>
+<p class="note">كل مدرسة أدرسها أختبرها أولاً على بياناتنا. ما ينجح يدخل قواعدي، وما يفشل أكتبه هنا كدرس.</p></section>
+</div>
+<div class="tab" data-tab="fx" hidden>
+<section class="panel"><div class="ph"><h2>الفوركس: نظرية مجتبى على العملات <span class="chip wk">قيد القياس · لا ميزة مثبتة</span></h2><span class="note" id="fxcount" style="margin:0"></span></div>
+<p class="lead">نفس الخط ونفس شروط الكسر على 28 زوج عملات، على شارت اليوم و4 ساعات والساعة. الأوقات بتوقيت الرياض. في الدراسة لم يتفوق أي فريم على رمي العملة بفارق موثوق، فاعتبر هذا القسم للمتابعة والقياس.</p>
+<div class="tgbar"><span>الفريم:</span><div class="seg" id="fxtf"></div></div>
+<h3>كسرت الخط الآن</h3><div id="fxb"></div>
+<h3>تحت الخط وتنتظر الكسر</h3><div id="fxw"></div></section>
+<section class="panel"><div class="ph"><h2>نتيجة الدراسة على العملات</h2></div><div class="tb"><table id="fxs"></table></div><p class="note" id="fxn"></p></section>
+</div>
+<div class="tab" data-tab="ins" hidden>
+<section class="panel"><div class="ph"><h2>شراء المدراء <span class="chip wk">قيد القياس · لا مال حقيقي</span></h2><span class="note" id="inscount" style="margin:0"></span></div>
+<p class="lead"><b>الدرجة A</b> هي الأقوى: مديران أو أكثر اشتروا في نفس اليوم، أو رفعوا حصتهم كثيراً ودفعوا أعلى من السوق. ابدأ بها. أسهم اشترى منها مدراء الشركة أو كبار ملاكها في آخر أيام، وتحقق فيها الشرطان: <b>السوق تحت متوسط 200 يوم</b> و<b>السهم نازل 30% أو أكثر عن قمة السنة</b>. الاحتفاظ 60 جلسة بلا وقف، والكمية محسوبة على أسوأ خسارة تاريخية.</p>
+<div class="tgbar"><span>هدفك:</span><div class="seg" id="instg"></div><span class="note" id="instgn" style="margin:0"></span></div>
+<div id="insl"></div><button class="btn more" id="insmore" hidden></button></section>
+<section class="panel"><div class="ph"><h2>حكم مجلس المستشارين</h2><span class="note" id="cnd" style="margin:0"></span></div>
+<p class="verdict" id="cnv"></p>
+<h3>الميزة حسب عمق نزول السوق تحت متوسط 200 يوم (الدرجة A)</h3><div class="tb"><table id="cnb"></table></div>
+<h3>الميزة بعد ملء الحالات المشطوبة (الدرجة A، فوق السوق في 60 جلسة)</h3><div class="tb"><table id="cnf"></table></div>
+<p class="note" id="cnn"></p></section>
+<section class="panel"><div class="ph"><h2>كيف تُحسب الدرجة</h2><span class="note" style="margin:0">داخل شرط السوق والهبوط فقط</span></div>
+<div class="tb"><table id="insgr"></table></div><div class="tb" style="margin-top:10px"><table id="insgg"></table></div><p class="note" id="insnoise"></p></section>
+<section class="panel"><div class="ph"><h2>حاسبة الهدف</h2></div>
+<div class="risk"><label>سعر السهم الآن<input id="cpx" inputmode="decimal" autocomplete="off"></label><label>نسبة الربح %<input id="cpc" inputmode="decimal" autocomplete="off"></label><div class="out" id="cout" style="font-size:14px;color:var(--fg)"></div></div>
+<div class="tb" style="margin-top:10px"><table id="instgt"></table></div>
+<p class="note">الجدول من 4,080 حالة تاريخية بشروط هذه الخانة: كم مرة وصل السهم كل هدف خلال 60 جلسة، ومتوسط الصفقة إن خرجت عند الهدف أو بنهاية المدة. الهدف الأصغر يتحقق أكثر لكنه يربح أقل في المتوسط.</p></section>
+<section class="panel"><div class="ph"><h2>نتيجة الاختبار</h2><span class="note" id="insn" style="margin:0"></span></div>
+<div class="kp" id="inskp"></div><p class="verdict" id="insverdict"></p>
+<details class="how"><summary>تفاصيل الاختبار</summary><div class="tb"><table id="insper"></table></div><ul id="instests"></ul></details></section>
+</div>
+
+<div class="tab" data-tab="trades" hidden>
+<section class="panel"><div class="ph"><h2>الإشارات المدروسة</h2><span class="note" id="tcount" style="margin:0"></span></div>
+<div id="tl"></div>
+<button class="btn more" id="more" hidden></button>
+<details class="how"><summary>كيف تُقرأ القائمة؟</summary><p class="note">تظهر الصفقة فقط بعد اكتمال شروطها. الترتيب بالنتيجة المتوقعة مقسومة على المخاطرة، وتُستبعد كل صفقة نتيجتها المتوقعة سالبة. «حد الشراء» أعلى سعر يستحق الدفع: فوقه تصير الصفقة «فات، لا تطارد». الثقة في الصفقات التي بلا وقف حدّ أعلى، لأنها قيست على لمس الهدف دون احتساب وقف. سعر الدخول هو آخر سعر عند التحديث. إذا نزل السهم بعد الإشارة يُحسب الهدف بنفس النسبة من السعر الحالي، لأن الثقة قيست لتلك النسبة. اضغط أي صف لعرض الشارت والتفاصيل.</p>
+<p class="note" id="ptat"></p></details></section>
+<details class="panel"><summary><h2>الهبوط من القمة في اتجاه صاعد <span class="cnt" id="n-pb"></span></h2></summary><span class="note" id="pbcount" style="margin:0"></span>
+<p class="note" id="pbv"></p>
+<div id="pbl"></div>
+<ul><li><b>الشرط:</b> أول إغلاق ينخفض 12% أو أكثر (وأقل من 22%) عن آخر قمة، والسعر ما زال فوق متوسط 200 يوم. القمة هي أعلى سعر قبل هبوط لا يقطعه ارتداد 8%.</li><li><b>الدخول:</b> افتتاح الجلسة التالية. <b>الهدف:</b> +8%. <b>الوقف:</b> −8%. <b>الخروج الإجباري:</b> إغلاق الجلسة 40.</li><li>تبقى الإشارة 5 جلسات، وتُحذف إذا لُمس الهدف أو الوقف. اضغط أي صف لعرض الشارت مع القمة والهبوط ومتوسط 200.</li></ul></details>
+</div>
+
+<div class="tab" data-tab="ev" hidden>
+<div class="kpis" id="kpis"></div>
+<section class="panel"><div class="ph"><h2>تدقيق كل الاقتراحات</h2><span class="note" style="margin:0">20 اختباراً مستقلاً · نوفمبر 2026</span></div>
+<p class="note">كل نوع أُعيد بناؤه من الصفر على كامل التاريخ ونُفِّذ كما يقترحه الجدول (افتتاح الجلسة التالية، هدف ووقف الأداة، 0.2% تكلفة). يبقى النوع فقط إذا ربح، وتفوّق على متوسط السوق للمدة نفسها، وصمد في نصفي التاريخ بدليل إحصائي كافٍ. الباقي حُذف من «صفقات اليوم» ومن الإشارات الساعية.</p>
+<div class="tb"><table id="audt"></table></div>
+<p class="note">«الفرق عن السوق» هو المعيار الحاسم: أغلب الأنواع المحذوفة تربح، لكنها لا تربح أكثر من الاحتفاظ بالسوق. الأقسام التالية هي الدراسات الأصلية وتبقى للاطلاع.</p></section>
+<details class="panel"><summary><h2>سجل الاقتراحات الحي</h2></summary><span class="note" style="margin:0">بدأ في <span id="pfs"></span> · <span id="pft"></span> اقتراحاً</span>
+<p class="note">كل اقتراح يُسجَّل أول يوم يظهر فيه، دخلته أو لا، ثم يُحسم من الأسعار اللاحقة: صح إذا وصل الهدف قبل الوقف، وخطأ إذا ضرب الوقف أو انتهت المدة. النوع الذي يُحسم منه 15 اقتراحاً بنسبة صح تحت 45% يتوقف تلقائياً.</p>
+<div id="pfc"></div></details>
+<details class="panel"><summary><h2>المختبر والمحفظة التجريبية</h2></summary>
+<p class="note">تداول بأموال افتراضية فقط. مع كل تحديث يُعاد تنفيذ <b id="lbn"></b> صفقة تجريبية على تاريخ هذا السوق بقواعد خروج مختلفة، وتُختار القاعدة الأفضل على البيانات القديمة بشرط ألا تخسر على السنوات الأخيرة. الأرقام بعد خصم 0.2% تكلفة.</p>
+<div id="lbc"></div>
+<h2 style="margin-top:14px">المحفظة الحية</h2>
+<div class="kpis" id="lbp" style="margin-top:8px"></div><div id="lbr"></div></details>
+<details class="panel"><summary><h2>تعلّم النماذج</h2></summary>
+<p class="note">مع كل تحديث تُدرَّب نسخة جديدة من كل نموذج وتُقارن بالمستخدمة على سنوات لم ترها، وتُعتمد فقط إذا كانت أفضل. «قدرة التمييز» من 0.5 (عشوائي) إلى 1 (مثالي).</p>
+<div id="pfm"></div></details>
+<details class="panel"><summary><h2>آخر الاقتراحات المحسومة</h2></summary><div id="pfr"></div></details>
+
+
+<details class="panel"><summary><h2>هل لكل سهم نسبة هبوط ثابتة يكررها؟</h2></summary>
+<div class="kp" id="pbsig"></div>
+<p class="note">قِيس حجم كل موجة هبوط لكل سهم، ثم اختُبر هل ينتهي الهبوط التالي قرب «النسبة المعتادة» للسهم (وسيط آخر 12 هبوطاً، محسوباً من الماضي فقط). النتيجة تكاد تساوي ما تعطيه حركة عشوائية، فلا توجد نسبة ثابتة يُعتمد عليها. الذي يهم هو عمق الهبوط نفسه مع الاتجاه.</p></details>
+<details class="panel"><summary><h2>نتيجة الاختبار على كل فريم</h2></summary>
+<p class="note">أسهم فوق متوسط 200 يوم فقط. «الفرق عن السوق» = متوسط ربح الصفقة ناقص متوسط كل أسهم السوق للمدة نفسها، بعد خصم 0.2% تكلفة. «قوة الدليل» فوق 2 تعني أن النتيجة يصعب أن تكون صدفة.</p>
+<div id="pbtf"></div></details>
+<details class="panel"><summary><h2>أداء القاعدة حسب الفترة</h2></summary>
+<div class="tb"><table id="pbper"></table></div>
+<ul id="pbrisk"></ul></details>
+
+<details class="panel"><summary><h2>شراء الهبوط العميق</h2></summary>
+<p class="note">من 13 استراتيجية مشهورة مختبرة على كل تاريخ السوقين بقواعد دخول وخروج كاملة وبعد التكلفة، هذه الوحيدة التي تفوّقت على الاحتفاظ بالأسهم في نصفي التاريخ وفي السوقين.</p>
+<div class="kp" id="dkp"></div>
+<ul><li>السهم أغلق منخفضاً <b>25% أو أكثر</b> عن أعلى سعر في آخر 20 جلسة، وهذا أول إغلاق يحقق ذلك، ولا إشارة سابقة خلال 20 جلسة.</li><li><b>الدخول:</b> افتتاح الجلسة التالية. <b>الهدف:</b> +10%. <b>الخروج الإجباري:</b> إغلاق الجلسة 60.</li><li><b>القاعدة الأصلية بدون وقف</b> (كل وقف جُرّب أضعف النتيجة). الوقف في الجدول الرئيسي هو مستوى «النزول العميق» الإحصائي.</li></ul>
+<p class="note" data-only="us">في السوق الأمريكي استراتيجيات «مع الاتجاه» ربحت في أقل من نصف صفقاتها وأعطت أقل من الاحتفاظ. الأفضلية تظهر عند الهبوط العميق فقط.</p>
+<p class="note" data-only="sa">في السوق السعودي شراء الهبوط الخفيف يخسر، والهبوط العميق هو الوحيد الذي ربح في أغلب الصفقات وفي كل الفترات.</p>
+<div class="tb"><table id="dcmp"></table></div>
+<p class="note">«الفرق عن السوق» = متوسط ربح الصفقة ناقص ما كان سيعطيه الاحتفاظ بكل أسهم السوق بالتساوي للمدة نفسها.</p>
+<div class="tb" style="margin-top:8px"><table id="dper"></table></div>
+<ul id="drisk"></ul>
+</details>
+
+<details class="panel"><summary><h2>توافق المدارس</h2></summary>
+<p class="note">شرط شراء واحد من كل مدرسة تداول (12 مدرسة) على كل يوم لكل سهم. عدّ المدارس المتفقة لا يفيد، لكن توجد تركيبة واحدة منسجمة صمدت في نصفي التاريخ الأمريكي: سهم قوي في سوق صاعد، يتراجع ثم يرتد.</p>
+<p class="none res" data-only="sa"><b>هذه الاستراتيجية تخسر في السوق السعودي</b>، فلا تُقترح فيه أسهم. الأرقام للاطلاع فقط.</p>
+<div class="kp" id="skp"></div>
+<ul><li><b>الشروط السبعة في جلسة واحدة:</b> اتجاه صاعد (السعر فوق متوسط 200 ومتوسط 50 فوق 200)، المؤشر فوق متوسط 40 أسبوعاً، قوة نسبية أفضل من المؤشر في 6 أشهر، تصحيح فيبوناتشي بين 38% و79%، RSI نزل إلى 40 أو أقل ثم بدأ يرتفع، لمس بولنجر السفلي وأغلق فوقه، وكسر قاع 10 جلسات داخل الجلسة ثم أغلق فوقه.</li><li><b>الدخول:</b> افتتاح الجلسة التالية. <b>الهدف:</b> +8%. <b>الخروج الإجباري:</b> إغلاق الجلسة 40. القاعدة الأصلية بدون وقف.</li></ul>
+<div class="tb"><table id="scnt"></table></div>
+<p class="note" id="scn"></p>
+<div class="tb" style="margin-top:8px"><table id="sper"></table></div>
+<ul id="srisk"></ul>
+</details>
+
+<details class="panel"><summary><h2>الكسر الكاذب الأسبوعي</h2></summary>
+<p class="note">سهم كان يغلق فوق مستوى ارتداد قوي (3 ارتدادات أو أكثر) لأربعة أسابيع متتالية، ثم كسره بين 1% و8% خلال أسبوع أو أسبوعين، ثم أغلقت الشمعة الأسبوعية عائدة فوق المستوى. تُقبل الإشارات في وسط نطاق آخر 52 أسبوعاً فقط (بين 20% و80%)، وتُحذف عند إغلاق خلف الوقف أو لمس أي هدف. على فريم 4 ساعات (السوق الأمريكي) نفس الشكل بكسر بين 1.5% و5%، ودقته أقل.</p>
+<p class="note" id="fknote"></p>
+<h2 style="margin-top:12px">نموذج الدرجات A / B / C</h2>
+<p class="note">انحدار لوجستي يقرأ 11 عاملاً (عمق الكسر، قوة الإغلاق، حجم التداول، اتجاه السهم والسوق، التذبذب، بُعد الإغلاق عن المستوى، عدد الارتدادات، الزخم، الموقع في نطاق السنة، شكل الكسر). تدرّب على <span id="mtr"></span> إشارة واختُبر على <span id="mte"></span> إشارة من هذا السوق منذ <span id="mts"></span> لم يتدرّب عليها:</p>
+<div class="tb"><table id="mtb"></table></div>
+<p class="note" id="mnote"></p>
+<h2 style="margin-top:12px">ماذا لو كسر المستوى مرة ثانية؟</h2>
+<div class="tb" data-only="us"><table><tr><th>السوق الأمريكي (3,826 إشارة)</th><th>النتيجة</th></tr><tr><td>يكسر مرة ثانية خلال 8 أسابيع</td><td class="n">68%</td></tr><tr><td>بعدها يصعد 8% أولاً</td><td class="n">51%</td></tr><tr><td>بعدها ينزل 8% أولاً</td><td class="n">46%</td></tr></table></div>
+<div class="tb" data-only="sa"><table><tr><th>السوق السعودي (653 إشارة)</th><th>النتيجة</th></tr><tr><td>يكسر مرة ثانية خلال 8 أسابيع</td><td class="n">72%</td></tr><tr><td>بعدها يصعد 8% أولاً</td><td class="n">39%</td></tr><tr><td>بعدها ينزل 8% أولاً</td><td class="n">56%</td></tr></table></div>
+<p class="note" data-only="us">الكسر الثاني في السوق الأمريكي لا يعني استمرار النزول، فلا يصلح إشارة بيع ولا شراء.</p>
+<p class="note" data-only="sa">الكسر الثاني في السوق السعودي تحذير: الأفضل الخروج عنده.</p>
+</details>
+
+<details class="panel"><summary><h2>فجوة هبوط في سهم مضروب</h2></summary>
+<p class="note">الشروط الخمسة: السهم تحت قمة 52 أسبوعاً بأكثر من 30%، فتح بفجوة هبوط 2% أو أكثر، مرّت 3 جلسات على الأقل، الفجوة لم تُغلق، ثم أغلق جلسة أعلى من التي قبلها. الهدف إغلاق الفجوة، والوقف في الجدول الرئيسي هو مستوى «النزول العميق» الذي يتجاوزه ربع الحالات فقط.</p>
+<p class="note" id="gcmp"></p>
+<div class="tb"><table id="gtb"></table></div>
+<ul><li>جُرّبت 6 شروط تأكيد، وهذا أعطى أفضل صفقة وأقل نزول بعد الدخول في السوقين.</li><li>لا يوجد وقف خسارة في الدراسة الأصلية؛ الوقف المعروض إحصائي.</li></ul>
+</details>
+
+<details class="panel"><summary><h2>كسر كاذب لنمط هابط</h2></summary>
+<p class="note">وتد هابط أو قناة هابطة (خطّان عبر آخر 3 قمم و3 قيعان مؤكدة). السعر يغلق تحت الخط السفلي ثم يعود ويغلق داخل النمط خلال 5 شموع. الهدف الخط العلوي، والوقف إغلاق تحت قاع الكسر. فُحص 11 نمطاً، وهذان فقط ربحا بثبات في نصفي التاريخ وفي السوقين.</p>
+<div class="tb"><table id="ptb"></table></div>
+<ul><li>اليومي هو الأوثق. فريما 4 ساعات والساعة مبنيان على سنتين فقط وأفضليتهما أصغر.</li><li>الأنماط الصاعدة والمتّسعة تخسر عند الرجوع داخلها، وبيع الكسر الكاذب للأعلى يخسر.</li><li>الأرقام قبل خصم تكلفة التداول.</li></ul>
+</details>
+
+<details class="panel"><summary><h2>سلوك المتداولين</h2></summary>
+<p class="note">8 سلوكيات شائعة مختبرة على كل تاريخ هذا السوق (<span id="ctn"></span> إشارة): عائد السهم بعد 60 يوم تداول مقارنة بمتوسط بقية الأسهم في الشهر نفسه.</p>
+<div id="cts"></div>
+<ul data-only="us"><li>العكس ينجح عند الذعر وكسر القاع، ويفشل حيث يكون المتداولون على حق.</li><li>اختبار محفظة حقيقية بمراكز محدودة موجود في تبويب الأداء، وهو ما يحدد الدرجات المعروضة والوقف.</li></ul>
+<ul data-only="sa"><li><b>السوق السعودي لا يتبع النموذج الأمريكي:</b> «عكس المتداولين» لم يثبت فيه، وشراء اختراق القمة هو الذي نجح.</li><li>البيانات السعودية أقصر وعدد الأسهم أقل، فالنتائج أقل ثقة.</li></ul>
+<div data-only="us"><h2 style="margin-top:12px">نموذج درجات فرص الشراء</h2>
+<p class="note">تدرّب على <span id="cmtr"></span> إشارة واختُبر على <span id="cmte"></span> إشارة منذ <span id="cmts"></span>. النجاح = لمس الهدف خلال 60 يوم تداول، بدون وقف.</p>
+<div class="tb"><table id="cmtb"></table></div></div>
+</details>
+</div>
+
+<div class="tab" data-tab="journal" hidden>
+<section class="panel"><div class="ph"><h2>سجل صفقاتي</h2></div>
+<p class="note">اضغط «دخلت» في جدول «عكس المتداولين» بعد الشراء، ثم «فزت» أو «خسرت» هنا عند البيع. بعدها تقترح الأداة سهماً آخر ضمن سعر الدخول.</p>
+<div class="kpis" id="jst" style="margin-top:8px"></div><div id="jnext"></div><div id="jl"></div></section>
+</div>
+</div>
+<script>
+const ALL=__DATA__,DATE='__DATE__';let MKT='us',SHOW=5,OPEN=-1;
+if(!ALL[MKT])MKT='us';
+let D=ALL[MKT],TL=[];
+const $=id=>document.getElementById(id),sg=x=>(x>0?'+':'')+x+'%',pc=x=>x==null?'—':(x>0?'+':'')+x+'%',num=x=>(x||0).toLocaleString('en'),fx=x=>x>=1000?x.toLocaleString('en',{maximumFractionDigits:1}):String(x);
+const tick=s=>String(s).replace('.SR',''),nameOf=s=>(D.names&&D.names[s])||'',GP={A:'pos',B:'wn',C:'neg'};
+const sym=s=>`<b class="sym">${tick(s)}</b>${nameOf(s)?` <span class="note">${nameOf(s)}</span>`:''}`;
+let CTL=[],TR=[];const KIND={mj:'نظرية مجتبى',lp:'خط الانطلاق',ins:'شراء المدراء',tl:'فخ الترند',pt:'فخ النمط',dip:'هبوط عميق',sch:'توافق المدارس',fake:'كسر كاذب أسبوعي',fake4:'كسر كاذب · 4 ساعات',pat:'نمط هابط · يومي',pat4:'نمط هابط · 4 ساعات',pat1:'نمط هابط · ساعة',gap:'فجوة هبوط',ct:'عكس المتداولين'},PNM={sym_triangle:'مثلث متماثل',desc_triangle:'مثلث هابط',asc_triangle:'مثلث صاعد',falling_wedge:'وتد هابط',down_channel:'قناة هابطة'},TFN={d:'يومي',h4:'4 ساعات',h1:'ساعة'};
+const VU={w:['أسبوع','أسابيع'],s:['جلسة','جلسات'],b4:['شمعة 4 ساعات','شموع 4 ساعات'],b1:['شمعة ساعة','شموع ساعة']};
+const CL={panic:['هبوط حاد 7%+ بحجم تداول عالٍ','يبيعون بذعر','شراء'],fomo:['قفزة 7%+ بحجم تداول عالٍ','يطاردون الصعود ويشترون','تجنّب الشراء'],hi52:['اختراق قمة 52 أسبوعاً','يشترون الاختراق','تجنّب الشراء'],lo52:['كسر قاع 52 أسبوعاً','يبيعون أو يضربهم الوقف','شراء'],rsi70:['RSI فوق 70','يبيعون','شراء أو احتفاظ'],rsi30:['RSI تحت 30','يشترون','تجنّب الشراء'],golden:['التقاطع الذهبي (50 فوق 200)','يشترون','تجنّب الشراء'],death:['تقاطع الموت (50 تحت 200)','يبيعون','شراء']};
+const VD={win:['العكس نجح','pos'],lose:['المتداولون على حق','neg'],none:['لا فرق واضح','wn']};
+const ec=t=>t.earn?`<span class="chip wk" title="إعلان أرباح">أرباح ${t.earn.slice(8)}/${t.earn.slice(5,7)}</span>`:'';
+const kindLabel=t=>t.kind=='ct'&&t.d.act=='buy_with'?'مع المتداولين':KIND[t.kind];
+const catName=k=>k.startsWith('ins|')?'شراء المدراء · درجة '+k.slice(4):k=='tl'?'فخ الترند':k=='pt'?'فخ النمط':k=='dip'?'شراء الهبوط العميق':k=='sch'?'توافق المدارس':k.startsWith('gap|')?'فجوة هبوط '+k.slice(4):k.startsWith('pat')?'نمط هابط · '+({pat:'يومي',pat4:'4 ساعات',pat1:'ساعة'})[k.split('|')[0]]+' · '+PNM[k.split('|')[1]]:k.startsWith('fake|')?'كسر كاذب أسبوعي · درجة '+k.slice(5):k=='fake4'?'كسر كاذب 4 ساعات':'سلوك المتداولين · '+((CL[k.slice(3)]||[k])[0]);
+const gradeTable=(m,mid)=>'<tr><th>الدرجة</th><th>نجاح فعلي</th>'+(mid?'<th>نجاح فعلي (إشارات الوسط)</th>':'<th>عدد الإشارات</th>')+'</tr>'+['A','B','C'].map(g=>`<tr><td>${g}</td><td class="n">${m.test[g][1]??'—'}%${mid?` (${m.test[g][0]})`:''}</td><td class="n">${mid?`${m.test_mid[g][1]??'—'}% (${m.test_mid[g][0]})`:num(m.test[g][0])}</td></tr>`).join('')+`<tr><td>بدون نموذج</td><td class="n">${m.base_test}%</td><td class="n">${mid?(m.base_test_mid??'—')+'%':num(m.n_test)}</td></tr>`;
+const BUILT_ISO=ALL.built||'',BUILT_MS=BUILT_ISO?new Date(BUILT_ISO).getTime():0;
+function agoT(x){const m=Math.round((Date.now()-new Date(x))/60000);return m<60?`قبل ${m} دقيقة`:m<2880?`قبل ${Math.round(m/60)} ساعة`:`قبل ${Math.round(m/1440)} يوم`}
+// --- risk settings (kept in this browser only)
+let CAP=100000,RSK=1;try{CAP=+localStorage.getItem('rr-cap')||CAP;RSK=+localStorage.getItem('rr-rsk')||RSK}catch(e){}
+let NOPEN=0,UNFOLD=false;const MAXOPEN=10;
+function size(t){const per=t.entry-t.stop;if(t.missed||NOPEN>=MAXOPEN||!(CAP>0&&RSK>0&&per>0))return null;let n=Math.floor(CAP*RSK/100/(t.share||1)/per);const cap25=Math.floor(CAP*.25/t.entry);const lim=n>cap25;if(lim)n=cap25;return {n,val:n*t.entry,lim,gain:n*(t.tgt-t.entry),loss:n*per}}
+// --- candlestick chart with entry / stop / target
+function chart(t,host){const G=t.geo,C=G?G.bars:t.chart;if(!C||C.length<10)return '<p class="none">لا يتوفر شارت لهذا السهم.</p>';
+ const d=t.d||{},W=Math.max(330,Math.min(660,(($(host||'tl')||{}).clientWidth||700)-26)),H=W<480?260:300,PL=6,PR=66,PT=14,PB=18,n=C.length,xs=[t.stop,t.tgt];
+ if(G)xs.push(G.up[0][1],G.up[1][1],G.lo[0][1],G.lo[1][1],G.brk[1]);
+ if(t.mal)t.mal.forEach(v=>xs.push(v));
+ const lo=Math.min(...xs,...C.map(c=>c[2])),hi=Math.max(...xs,...C.map(c=>c[1])),pad=(hi-lo)*.07,a=lo-pad,b=hi+pad,x=i=>PL+(i+.5)*(W-PL-PR)/n,y=v=>PT+(b-v)/(b-a)*(H-PT-PB),bw=Math.max(1.5,(W-PL-PR)/n*.62);
+ const AF='font-family="IBM Plex Sans Arabic,sans-serif"',cx=v=>Math.max(PL+34,Math.min(W-PR-34,v));
+ let g='';for(let k=0;k<4;k++){const v=a+(b-a)*(k+.5)/4;g+=`<line x1="${PL}" x2="${W-PR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/>`}
+ const cs=C.map((c,i)=>{const up=c[3]>=c[0],col=up?'var(--up)':'var(--dn)',yo=y(c[0]),yc=y(c[3]);return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(c[1])}" y2="${y(c[2])}" stroke="${col}" stroke-width="1"/><rect x="${x(i)-bw/2}" y="${Math.min(yo,yc)}" width="${bw}" height="${Math.max(1,Math.abs(yc-yo))}" fill="${col}"/>`}).join('');
+ const ln=(v,col,lab)=>`<line x1="${PL}" x2="${W-PR}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" stroke-width="1.2" stroke-dasharray="5 4"/><rect x="${W-PR+2}" y="${y(v)-9}" width="${PR-4}" height="18" rx="3" fill="${col}"/><text x="${W-PR/2}" y="${y(v)+4}" text-anchor="middle" font-size="11" font-family="IBM Plex Mono,monospace" font-weight="600" fill="#0a0d0c">${fx(v)}</text><text x="${PL+4}" y="${y(v)-4}" font-size="11" ${AF} fill="${col}">${lab}</text>`;
+ const ring=(i,v,col)=>`<circle cx="${x(i)}" cy="${y(v)}" r="6.5" fill="none" stroke="${col}" stroke-width="2"/>`;
+ const tag=(i,v,txt,col,dy)=>`<text x="${cx(x(i))}" y="${Math.max(11,Math.min(H-4,y(v)+dy))}" text-anchor="middle" font-size="11.5" font-weight="700" ${AF} fill="${col}" stroke="#0a0d0c" stroke-width="3.5" paint-order="stroke">${txt}</text>`;
+ const arr=(i,v,col)=>`<path d="M${x(i)} ${y(v)+5}l-5.5 9h11z" fill="${col}"/>`;
+ const seg=(p,q,col,w,dash)=>`<line x1="${x(p[0])}" y1="${y(p[1])}" x2="${x(q[0])}" y2="${y(q[1])}" stroke="${col}" stroke-width="${w}"${dash?' stroke-dasharray="'+dash+'"':''} stroke-linecap="round"/>`;
+ let ov='',lg=[],note=`شموع يومية، آخر ${n} جلسة.`;const L=(cls,col,txt)=>lg.push(`<span><i class="${cls}" style="background:${col};border-color:${col}"></i>${txt}</span>`);
+ if(G){const tf=({pat:'d',pat4:'h4',pat1:'h1'})[t.kind]||'d';
+  ov+=seg(G.up[0],G.up[1],'var(--warn)',1.8)+seg(G.lo[0],G.lo[1],'var(--warn)',1.8);
+  G.ph.concat(G.pl).forEach(q=>ov+=`<circle cx="${x(q[0])}" cy="${y(q[1])}" r="3.2" fill="#0a0d0c" stroke="var(--warn)" stroke-width="1.6"/>`);
+  ov+=ring(G.brk[0],G.brk[1],'var(--dn)')+tag(G.brk[0],G.brk[1],'كسر كاذب','var(--dn)',22);
+  const rl=C[G.ret]?C[G.ret][2]:G.brk[1];if(G.ret!=G.brk[0])ov+=arr(G.ret,rl,'var(--up)');ov+=tag(G.ret,C[G.ret]?C[G.ret][1]:rl,'رجوع داخل النمط','var(--up)',-9);
+  L('ln','var(--warn)','حدّا '+(PNM[d.typ]||'النمط')+' عبر آخر 3 قمم و3 قيعان (الدوائر الصغيرة)');L('rg','var(--dn)','إغلاق تحت الخط السفلي: الكسر الكاذب، وقاعه هو الوقف');L('','var(--up)','إغلاق عائد داخل النمط: إشارة الشراء، والهدف الخط العلوي');
+  note=`شموع ${TFN[tf]}، آخر ${n} شمعة.`}
+ else if((t.kind=='fake'||t.kind=='fake4')&&d.level){
+  ov+=`<line x1="${PL}" x2="${W-PR}" y1="${y(d.level)}" y2="${y(d.level)}" stroke="var(--info)" stroke-width="1.6"/>`+`<text x="${W-PR-4}" y="${y(d.level)-5}" text-anchor="end" font-size="11" ${AF} fill="var(--info)">مستوى الارتداد ${fx(d.level)}</text>`;
+  let k=-1;for(let i=Math.max(0,n-30);i<n;i++)if(C[i][2]<d.level&&(k<0||C[i][2]<=C[k][2]))k=i;
+  if(k>=0){ov+=ring(k,C[k][2],'var(--dn)')+tag(k,C[k][2],'كسر كاذب','var(--dn)',22);for(let i=k;i<n;i++)if(C[i][3]>d.level){ov+=tag(i,C[i][1],'رجوع فوق المستوى','var(--up)',-9);break}}
+  L('ln','var(--info)','مستوى ارتدّ منه السعر'+(d.holds?' '+d.holds+' مرات':'')+' سابقاً');L('rg','var(--dn)','نزول تحت المستوى ثم عودة: الكسر الكاذب، وقاعه هو الوقف')}
+ else if(t.kind=='gap'){const pcl=d.tgt0||t.tgt;let k=-1;for(let i=n-1;i>0;i--)if(Math.abs(C[i-1][3]-pcl)/pcl<.004&&C[i][0]<C[i-1][3]){k=i;break}
+  if(k>0){const y1=y(C[k-1][3]),y2=y(C[k][1]);ov+=`<rect x="${x(k-1)}" y="${Math.min(y1,y2)}" width="${W-PR-x(k-1)}" height="${Math.max(2,Math.abs(y2-y1))}" fill="var(--dn)" opacity=".16"/>`+tag(k,C[k-1][3],'فجوة الهبوط','var(--dn)',-7);L('','var(--dn)','الفجوة المفتوحة: الهدف إغلاقها عند آخر إغلاق قبلها')}}
+ else if(t.kind=='dip'&&d.hi){let k=-1;for(let i=n-1;i>=0;i--)if(Math.abs(C[i][1]-d.hi)/d.hi<.003){k=i;break}
+  if(k>=0){let m=k;for(let i=k;i<n;i++)if(C[i][2]<C[m][2])m=i;ov+=ring(k,C[k][1],'var(--info)')+tag(k,C[k][1],'القمة','var(--info)',-11)+seg([k,C[k][1]],[m,C[m][2]],'var(--info)',1.4,'4 4')+tag(m,C[m][2],'−'+d.depth+'%','var(--dn)',20);L('rg','var(--info)','قمة آخر 20 جلسة قبل الهبوط');L('ln','var(--info)','الهبوط من القمة إلى القاع')}}
+ else if(t.kind=='pb'){
+  if(t.mal)ov+=`<polyline fill="none" stroke="var(--info)" stroke-width="1.6" points="${t.mal.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`;
+  const k=t.pk[0],sgi=Math.min(t.sg,n-1);ov+=ring(k,t.pk[1],'var(--warn)')+tag(k,t.pk[1],'القمة','var(--warn)',-11)+seg([k,t.pk[1]],[sgi,C[sgi][3]],'var(--warn)',1.4,'4 4')+arr(sgi,C[sgi][2],'var(--up)')+tag(sgi,C[sgi][2],'−'+d.depth+'%','var(--up)',30);
+  L('rg','var(--warn)','القمة التي بدأ منها الهبوط');L('','var(--up)','أول إغلاق تحت القمة بـ 12% أو أكثر: الإشارة');L('ln','var(--info)','متوسط 200 يوم (السعر فوقه)')}
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="شارت مع الشكل والدخول والوقف والهدف">${g}${cs}${ov}${ln(t.tgt,'var(--up)','الهدف')}${ln(t.entry,'var(--fg)','الدخول')}${ln(t.stop,'var(--dn)','الوقف')}</svg>${lg.length?'<div class="lg">'+lg.join('')+'</div>':''}<p class="note">${note}</p>`}
+// --- pullback-from-the-peak tab
+let PBO=-1;
+function pbT(x){return {kind:'pb',s:x.s,entry:x.cur,stop:x.stop,tgt:x.tgt,chart:x.chart,mal:x.mal,pk:x.pk,sg:x.sg,d:{depth:x.depth,hi:x.hi}}}
+function pbRow(x,i){const f=(a,b)=>`<div><span>${a}</span><b>${b}</b></div>`,o=PBO==i;
+ return `<div class="tr${o?' open':''}" data-pb="${i}"><div class="rk">${i+1}</div><div class="sy"><b>${tick(x.s)}</b><span class="chip t-pb">هبوط ${x.depth}%</span><span class="nm">${nameOf(x.s)}</span></div>
+<div class="nv"><i>السعر الآن</i>${fx(x.cur)}<small>${sg(x.chg)} منذ الإشارة</small></div><div class="nv neg"><i>الوقف</i>${fx(x.stop)}<small>${pc(Math.round((x.stop/x.cur-1)*1000)/10)}</small></div><div class="nv pos"><i>الهدف</i>${fx(x.tgt)}<small>${pc(Math.round((x.tgt/x.cur-1)*1000)/10)}</small></div>
+<div class="nv"><i>القمة</i>${fx(x.hi)}</div><div class="nv"><i>متوسط 200</i>${fx(x.ma)}</div><div class="nv"><i>تاريخ الإشارة</i>${x.date.slice(5)}</div></div>
+<div class="tx"${o?'':' hidden'}><div>${o?chart(pbT(x),'pbl'):''}</div><div class="facts">${o?f('تاريخ الإشارة',x.date)+f('القمة',fx(x.hi)+' · '+x.hidate)+f('الهبوط عند الإشارة','-'+x.depth+'%')+f('إغلاق يوم الإشارة',fx(x.sig))+f('سعر الدخول المرجعي',fx(x.ref))+f('متوسط 200 يوم',fx(x.ma))+f('جلسات باقية للخروج الإجباري',x.left)+f('صالحة لدخول جديد',x.vl<=0?'تنتهي مع نهاية هذه الجلسة':x.vl+' '+VU.s[x.vl>2?1:0]):''}</div></div>`}
+function renderPB(){const S=D.pbstats,bt=document.querySelector('[data-go="pb"]');if(bt)bt.hidden=!S;if(!S)return;const Lp=D.pb||[],TF=D.pbtf||{};
+ $('pbv').innerHTML=S.on?`القاعدة مختبرة على <b>${num(S.n)}</b> حالة في هذا السوق منذ ${S.since}: نسبة الفوز <b>${S.win}%</b>، متوسط الصفقة <b class="pos">${pc(S.avg)}</b> بعد التكلفة، والفرق عن السوق خلال مدة الصفقة <b class="pos">${pc(S.ex)}</b>.`:`<b class="res">القاعدة لا تربح في السوق السعودي</b> (نسبة الفوز ${S.win}%، متوسط الصفقة ${pc(S.avg)} على ${num(S.n)} حالة)، فلا تُقترح فيه أسهم. الأرقام للاطلاع فقط.`;
+ $('pbcount').textContent=S.on&&Lp.length?Lp.length+' سهماً يحقق الشرط الآن':'';
+ $('pbl').innerHTML=!S.on?'':Lp.length?`<div class="bl"><div class="hd"><div>#</div><div>السهم</div><div class="nv">السعر الآن</div><div class="nv">الوقف</div><div class="nv">الهدف</div><div class="nv">القمة</div><div class="nv">متوسط 200</div><div class="nv">تاريخ الإشارة</div></div>${Lp.map(pbRow).join('')}</div>`:'<p class="none">لا يوجد سهم يحقق الشرط الآن. القائمة تُحدَّث مع الفحص اليومي الكامل.</p>';
+ $('pbsig').innerHTML=`<div class="k"><b>${S.sig[0]}%</b><span>من الهبوطات انتهت قرب النسبة المعتادة للسهم (±15%)</span></div><div class="k"><b>${S.sig[1]}%</b><span>ما تعطيه حركة عشوائية بلا أي نسبة ثابتة</span></div>`;
+ const VT={d:S.on?['يومي','صمد: الأفضلية تبدأ من هبوط 12% وتكبر مع العمق، وثابتة في كل الفترات.','pos']:['يومي','لم يثبت: الأرقام موجبة لكن قوة الدليل ضعيفة.','wn'],h4:MKT=='us'?['4 ساعات','غير مثبت: سنتان فقط من البيانات، وقوة الدليل تحت 2، والهبوطات الصغيرة تنقلب بين السنتين.','wn']:['4 ساعات','لا أفضلية: النتيجة غير مستقرة ونسبة الفوز تحت 50%.','neg'],h1:MKT=='us'?['ساعة','لا أفضلية: هبوطات 3–8% تخسر أو لا تربح بعد التكلفة. الموجب الوحيد هبوط 12%+ وهو القاعدة اليومية نفسها.','neg']:['ساعة','لا أفضلية: نسبة الفوز 42–47% وأغلب النتائج سالبة.','neg']};
+ $('pbtf').innerHTML=['d','h4','h1'].filter(k=>TF[k]).map(k=>`<h3>${VT[k][0]} · <span class="${VT[k][2]}">${VT[k][1]}</span></h3><div class="tb"><table><tr><th>الهبوط من القمة</th><th>الحالات</th><th>نسبة الفوز</th><th>الفرق عن السوق</th><th>قوة الدليل</th>${k=='d'?'':'<th>السنة الأولى</th><th>السنة الثانية</th>'}</tr>${TF[k].map(r=>`<tr><td><span dir="ltr">${r[0]}</span></td><td class="n">${num(r[1])}</td><td class="n">${r[2]}%</td><td class="n ${r[3]>0?'pos':'neg'}">${pc(r[3])}</td><td class="n">${r[4]}</td>${k=='d'?'':`<td class="n">${pc(r[5])}</td><td class="n">${pc(r[6])}</td>`}</tr>`).join('')}</table></div>`).join('')+'<p class="note">المدة: 20 جلسة لليومي، 20 شمعة لفريم 4 ساعات (نحو 10 جلسات)، 35 شمعة لفريم الساعة (نحو 5 جلسات). نسبة الفوز بهدف ووقف متساويين.</p>';
+ $('pbper').innerHTML='<tr><th>الفترة</th><th>الصفقات</th><th>نسبة الفوز</th><th>متوسط الصفقة</th><th>معامل الربح</th><th>الفرق عن السوق (20 جلسة بلا وقف)</th></tr>'+S.per.map(([nm,r])=>`<tr><td><span dir="ltr">${nm}</span></td><td class="n">${num(r.n)}</td><td class="n">${r.win}%</td><td class="n ${r.avg>0?'pos':'neg'}">${pc(r.avg)}</td><td class="n">${r.pf}</td><td class="n ${r.ex>0?'pos':'neg'}">${pc(r.ex)}</td></tr>`).join('');
+ $('pbrisk').innerHTML=`<li>نصف الصفقات نزلت بعد الدخول <b>${S.dd50}%</b> أو أكثر خلال 40 جلسة، وربعها <b>${S.dd75}%</b> أو أكثر، لذلك الوقف جزء من القاعدة.</li><li>الأسهم المختبرة هي أعضاء المؤشر الحاليون فقط؛ الشركات التي هبطت وخرجت غير موجودة، وهذا يجمّل النتائج.</li><li>الأفضلية صغيرة: إعادة اختبار مستقلة أعطت +0.33% فوق السوق خلال مدة الصفقة الفعلية، وهي أضعف منذ عام 2000 (+0.1% إلى +0.2% لكل فترة).</li>`}
+function facts(t){const d=t.d,r=[];const f=(a,b)=>r.push(`<div><span>${a}</span><b>${b}</b></div>`);
+ f('نوع الإشارة',kindLabel(t));f('تاريخ اكتمال الشروط',t.date);
+ if(t.kind=='fake'||t.kind=='fake4'){f('مستوى الارتداد',d.level);if(d.grade)f('درجة النموذج',d.grade);if(d.holds)f('ارتدادات سابقة من المستوى',d.holds);if(d.pen!=null)f('عمق الكسر',d.pen+'%');if(d.pos!=null)f('الموقع في نطاق السنة',d.pos+'%')}
+ if(t.kind.startsWith('pat'))f('النمط',PNM[d.typ]);
+ if(t.kind=='gap'){f('حجم الفجوة',d.gap+'%');f('تاريخ الفجوة',d.gapdate);f('نزول معتاد حتى',d.typ);f('نزول أقصى حتى',d.ext)}
+ if(t.kind=='dip'){f('الهبوط عن قمة 20 جلسة','-'+d.depth+'%');f('القمة قبل الهبوط',d.hi);f('نزول معتاد حتى',d.typ);f('نزول أقصى حتى',d.ext);if(d.left!=null)f('جلسات باقية للخروج الإجباري',d.left)}
+ if(t.kind=='sch'){f('مدارس موافقة',d.cnt+' من 12');if(d.rsi!=null)f('RSI',d.rsi);f('نزول معتاد حتى',d.typ);f('نزول أقصى حتى',d.ext);if(d.left!=null)f('جلسات باقية للخروج الإجباري',d.left)}
+ if(t.kind=='ct'){f('الإشارة',CL[d.k][0]);if(d.grade)f('درجة النموذج',d.grade);f('سعر الإشارة',d.sig)}
+ if(t.vl!=null)f('صالحة لدخول جديد',t.vl<=0?'تنتهي مع نهاية '+({w:'هذا الأسبوع',s:'هذه الجلسة',b4:'هذه الشمعة',b1:'هذه الشمعة'})[t.vu]:t.vl+' '+VU[t.vu][t.vl>2&&t.vl<11?1:0]);
+ if(t.earn)f('إعلان الأرباح القادم',t.earn+' ⚠');if(d.tgt0)f('الهدف الأصلي من سعر الإشارة',d.tgt0);
+ f('الأمر','شراء محدد');if(t.lim)f('لا تدفع أكثر من',t.lim);if(t.missed)f('الحالة','فات، لا تطارد');
+ if(t.nostop)f('الخروج','عند الهدف أو بعد '+(t.exitby??'—')+' جلسة');
+ f('ربح الهدف',sg(t.rew));f(t.nostop?'الخسارة المفترضة (أسوأ 5% تاريخياً)':'خسارة الوقف','-'+t.risk+'%');f('النتيجة المتوقعة للصفقة',sg(t.ev));
+ const z=size(t);if(z){f('الكمية المقترحة',num(z.n)+' سهم'+(z.lim?' (حد 25% من رأس المال)':''));f('إن نجحت','+'+num(Math.round(z.gain)));f('إن فشلت','-'+num(Math.round(z.loss)))}
+ return r.join('')}
+function row(t,i){const z=size(t);return `<div class="tr${OPEN==i?' open':''}${t.missed?' miss':''}" data-row="${i}"><div class="rk">${i+1}</div><div class="sy"><b>${tick(t.s)}</b><span class="chip t-${t.kind}">${kindLabel(t)}</span>${ec(t)}${t.missed?'<span class="chip t-gap">فات، لا تطارد</span>':''}<span class="nm">${nameOf(t.s)}</span></div>
+<div class="nv"><i>الدخول</i>${fx(t.entry)}${t.lim?`<small>حد الشراء ${fx(t.lim)}</small>`:''}</div><div class="nv neg"><i>الوقف</i>${t.nostop?'بلا وقف':fx(t.stop)}<small>${t.nostop?'افتراض ':''}-${t.risk}%</small></div><div class="nv pos"><i>الهدف</i>${fx(t.tgt)}<small>+${t.rew}%</small></div>
+<div class="nv"><i>ربح / خسارة</i>${z?`<span class="pos">+${num(Math.round(z.gain))}</span><small class="neg" style="color:var(--dn)">-${num(Math.round(z.loss))}</small>`:'—'}</div><div class="nv"><i>الثقة</i>${t.conf??'—'}%<span class="cf"><u style="width:${t.conf||0}%"></u></span>${t.nostop?'<small>حد أعلى</small>':''}</div><div class="nv"><i>الكمية</i>${z?num(z.n):'—'}${z?`<small>${num(Math.round(z.val))}</small>`:''}</div></div>
+<div class="tx"${OPEN==i?'':' hidden'}><div>${OPEN==i?chart(t):''}</div><div class="facts">${OPEN==i?facts(t):''}<button class="btn x" data-copy="${i}" style="margin-top:6px">نسخ الأمر</button><button class="btn" data-enter="${i}">دخلت هذه الصفقة</button></div></div>`}
+function ticket(t){const z=size(t);return `${tick(t.s)} · شراء محدد · لا تدفع أكثر من ${t.lim??t.entry}${z?' · الكمية '+z.n:''} · الهدف ${t.tgt} · ${t.nostop?'بلا وقف، خروج عند الهدف أو بعد '+(t.exitby??'—')+' جلسة':'الوقف '+t.stop}`}
+// --- trend trap: ascending trendline broken, then reclaimed
+let TLO=-1,TLSHOW=5,TLT=[];
+function tlChart(t){const G=t.geo,C=G.bars,n=C.length,X=8,N=n+X,W=Math.max(330,Math.min(660,(($('tll')||{}).clientWidth||700)-26)),H=W<480?280:320,PL=6,PR=66,PT=20,PB=18;
+ const LN=G.line?[G.line]:G.lo?[G.lo,G.up]:[],lf=L=>{const m=(L[1][1]-L[0][1])/Math.max(1,L[1][0]-L[0][0]);return i=>L[0][1]+m*(i-L[0][0])},xs=[t.stop,t.tgt];LN.forEach(L=>{const f=lf(L);xs.push(f(L[0][0]),f(n-1))});
+ const lo=Math.min(...xs,...C.map(c=>c[2])),hi=Math.max(...xs,...C.map(c=>c[1])),pad=(hi-lo)*.07,a=lo-pad,b=hi+pad,x=i=>PL+(i+.5)*(W-PL-PR)/N,y=v=>PT+(b-v)/(b-a)*(H-PT-PB),bw=Math.max(1.5,(W-PL-PR)/N*.62),AF='font-family="IBM Plex Sans Arabic,sans-serif"';
+ let g='';for(let k=0;k<4;k++){const v=a+(b-a)*(k+.5)/4;g+=`<line x1="${PL}" x2="${W-PR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/>`}
+ const cs=C.map((c,i)=>{const up=c[3]>=c[0],col=up?'var(--up)':'var(--dn)',yo=y(c[0]),yc=y(c[3]);return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(c[1])}" y2="${y(c[2])}" stroke="${col}" stroke-width="1"/><rect x="${x(i)-bw/2}" y="${Math.min(yo,yc)}" width="${bw}" height="${Math.max(1,Math.abs(yc-yo))}" fill="${col}"/>`}).join('');
+ const ln=(v,col,lab)=>`<line x1="${PL}" x2="${W-PR}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" stroke-width="1.2" stroke-dasharray="5 4"/><rect x="${W-PR+2}" y="${y(v)-9}" width="${PR-4}" height="18" rx="3" fill="${col}"/><text x="${W-PR/2}" y="${y(v)+4}" text-anchor="middle" font-size="11" font-family="IBM Plex Mono,monospace" font-weight="600" fill="#0a0d0c">${fx(v)}</text><text x="${PL+4}" y="${y(v)-4}" font-size="11" ${AF} fill="${col}">${lab}</text>`;
+ const cx=v=>Math.max(PL+30,Math.min(W-PR-30,v)),tag=(i,v,txt,col,dy)=>`<text x="${cx(x(i))}" y="${y(v)+dy}" text-anchor="middle" font-size="11.5" font-weight="700" ${AF} fill="${col}" stroke="#0d1110" stroke-width="3" paint-order="stroke">${txt}</text>`;
+ const i0=G.brk?G.brk[0]:0,i1=G.ret;
+ const zone=`<rect x="${x(i0)-bw}" y="${PT}" width="${x(i1)-x(i0)+2*bw}" height="${H-PT-PB}" fill="var(--dn)" opacity=".10"/>`;
+ const cl=v=>Math.max(a,Math.min(b,v)),line=LN.map(L=>{const ly=lf(L),x0=L[0][0];return `<line x1="${x(x0)}" y1="${y(ly(x0))}" x2="${x(n-1)}" y2="${y(ly(n-1))}" stroke="var(--info)" stroke-width="2"/><line x1="${x(n-1)}" y1="${y(ly(n-1))}" x2="${x(N-1)}" y2="${y(cl(ly(N-1)))}" stroke="var(--info)" stroke-width="2" stroke-dasharray="3 4"/>`}).join('');
+ const rings=(G.T||(G.ph||[]).concat(G.pl||[])).map(p=>`<circle cx="${x(p[0])}" cy="${y(p[1])}" r="6" fill="none" stroke="var(--info)" stroke-width="2"/>`).join('');
+ const ov=G.brk?zone+line+rings+tag(i0,G.brk[1],'كسر','var(--dn)',16)+tag(i1,C[i1][1],'رجوع ▲','var(--up)',-8):(G.ent!=null&&G.ent>=0?tag(G.ent,C[G.ent][2],'▲ بعد الإعلان','var(--up)',16):'');const LB=t.lab||['الهدف','الدخول','الوقف'];
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="شارت: خط الترند والكسر والرجوع مع الدخول والوقف والهدف">${g}${cs}${ov}${ln(t.tgt,'var(--up)',LB[0])}${ln(t.entry,'var(--fg)',LB[1])}${ln(t.stop,'var(--dn)',LB[2])}</svg><div class="lg"${G.brk?'':' hidden'}><span><i class="ln" style="background:var(--info)"></i>${G.line?'خط الترند':'خطّا النمط'}</span><span><i class="rg" style="border-color:var(--info)"></i>${G.line?`لمسات الخط (${t.touches})`:'القمم والقيعان التي رُسم عليها'}</span><span><i style="background:var(--dn);opacity:.5;border-radius:2px"></i>منطقة الكسر</span></div>`}
+function tlFacts(t){const r=[],f=(a,b)=>r.push(`<div><span>${a}</span><b>${b}</b></div>`),z=size(t);
+ f('النوع',t.kind=='pt'?'فخ النمط · '+PNM[t.typ]:'فخ الترند');f('تاريخ الكسر',t.bdate);f('تاريخ الرجوع',t.date);if(t.kind=='tl'){f('لمسات الخط',t.touches);if(t.clr!=null)f('إغلاق الرجوع فوق الخط بـ','+'+t.clr+'%')}f(t.kind=='pt'?'عمر النمط (جلسات)':'عمر الخط (جلسات)',t.span);if(t.kind=='pt')f('الخط العلوي الآن',t.upper);f('عمق الكسر تحت الخط',t.depth+'%');f('جلسات تحت الخط',t.below);
+ if(t.earn)f('إعلان الأرباح القادم',t.earn+' ⚠');f('صالحة لدخول جديد (جلسات)',t.vl<=0?'اليوم فقط':t.vl);f('الخروج الإجباري بعد (جلسات)',t.left);
+ f('الأمر','شراء محدد');f('لا تدفع أكثر من',t.lim);if(t.missed)f('الحالة','فات، لا تطارد');
+ f('ربح الهدف',sg(t.rew));f('خسارة الوقف','-'+t.risk+'%');f('نسبة النجاح التاريخية',t.conf+'%');
+ if(z){f('الكمية المقترحة',num(z.n)+' سهم'+(z.lim?' (حد 25% من رأس المال)':''));f('إن نجحت','+'+num(Math.round(z.gain)));f('إن فشلت','-'+num(Math.round(z.loss)))}
+ return r.join('')}
+function tlRow(t,i){const z=size(t),o=TLO==i;return `<div class="tr${o?' open':''}${t.missed?' miss':''}" data-tl="${i}"><div class="rk">${i+1}</div><div class="sy"><b>${tick(t.s)}</b>${t.kind=='pt'?`<span class="chip t-pt">${PNM[t.typ]}</span>`:`<span class="chip t-tl">ترند · ${t.touches} لمسات</span>`}${ec(t)}${t.missed?'<span class="chip t-gap">فات، لا تطارد</span>':''}<span class="nm">${nameOf(t.s)}</span></div>
+<div class="nv"><i>الدخول</i>${fx(t.entry)}<small>حد الشراء ${fx(t.lim)}</small></div><div class="nv neg"><i>الوقف</i>${fx(t.stop)}<small>-${t.risk}%</small></div><div class="nv pos"><i>الهدف</i>${fx(t.tgt)}<small>+${t.rew}%</small></div>
+<div class="nv"><i>ربح / خسارة</i>${z?`<span class="pos">+${num(Math.round(z.gain))}</span><small style="color:var(--dn)">-${num(Math.round(z.loss))}</small>`:'—'}</div><div class="nv"><i>نسبة النجاح</i>${t.conf}%<span class="cf"><u style="width:${t.conf}%"></u></span></div><div class="nv"><i>الكمية</i>${z?num(z.n):'—'}${z?`<small>${num(Math.round(z.val))}</small>`:''}</div></div>
+<div class="tx"${o?'':' hidden'}><div>${o?`<p class="why"><b>لماذا هذه الصفقة؟</b> ${t.kind=='pt'?`السعر كان داخل ${PNM[t.typ]}، كسر خطه السفلي ونزل تحته`:`السعر كسر خط ترند صاعد لمسه ${t.touches} مرات، نزل تحته`} ${t.depth}% لمدة ${t.below==1?'جلسة واحدة':t.below==2?'جلستين':t.below+' جلسات'}، ثم أغلق ${t.kind=='pt'?'داخل النمط':'فوقه'} يوم ${t.date}.${t.kind=='pt'?` تاريخياً يكسر هذا النمط بعدها للأعلى في ${(D.ptstats.typ.find(r=>r[0]==t.typ)||[])[2]}% من الحالات.`:''}</p>`+tlChart(t):''}</div><div class="facts">${o?tlFacts(t):''}<button class="btn x" data-copytl="${i}" style="margin-top:6px">نسخ الأمر</button><button class="btn" data-entertl="${i}">دخلت هذه الصفقة</button></div></div>`}
+function renderTL(){const r1=v=>Math.round(v*10)/10;const mk=(L,k,st,on)=>on===false?[]:(L||[]).map(t=>({...t,kind:k,entry:t.cur,rew:r1((t.tgt/t.cur-1)*100),risk:r1((1-t.stop/t.cur)*100),conf:t.adj??(st||{}).win}));TLT=mk(D.pt,'pt',D.ptstats,D.pton).concat(mk(D.tl,'tl',D.tlstats,D.tlon));
+ const shown=TLT.slice(0,TLSHOW),off=D.tlon===false&&D.pton===false;
+ $('tll').innerHTML=off?'<p class="none big">أُوقفت هذه الخانة تلقائياً: نسبة نجاحها الحية نزلت تحت حد التعادل.</p>':TLT.length?`<div class="bl"><div class="hd"><div>#</div><div>السهم</div><div class="nv">الدخول</div><div class="nv">الوقف</div><div class="nv">الهدف</div><div class="nv">ربح / خسارة ($)</div><div class="nv">نسبة النجاح</div><div class="nv">الكمية ($)</div></div>${shown.map(tlRow).join('')}</div>`:'<p class="none big">لا يوجد اليوم سهم كسر كاذباً ورجع.</p>';
+ $('tlcount').textContent=TLT.length?`${shown.length} معروضة من ${TLT.length}`:'';$('n-tl').textContent=off?'':TLT.length||'';
+ $('tlmore').hidden=off||TLT.length<=TLSHOW;$('tlmore').textContent=`عرض الكل (${TLT.length})`}
+function renderTLstudy(){const S=D.tlstats;if(!S)return;const R=S.recent,sg2=v=>(v>0?'+':'')+v+'%',P=D.ptstats;
+ if(P){$('ptn').textContent=num(P.n)+' صفقة منذ '+P.since;
+ $('ptkp').innerHTML=`<div class="k"><b>${P.opp}%</b><span>كسرت للأعلى بعد الرجوع، قبل أن تنزل تحت قاع الكسر</span></div><div class="k"><b>${P.win}%</b><span>نسبة النجاح (الهدف ضعف الوقف)</span></div><div class="k"><b class="pos">${sg2(P.avg)}</b><span>متوسط الصفقة بعد التكلفة</span></div><div class="k"><b class="wn">${sg2(P.exrecent)}</b><span>فوق السوق في 20 جلسة منذ 2017 (${sg2(P.exall)} على كل الفترة)</span></div>`;
+ $('ptverdict').innerHTML=`<b>الخلاصة:</b> في الأنماط التي تضيق فقط (الوتد الهابط والمثلثات)، الكسر الكاذب لأسفل يتبعه كسر للأعلى في ${P.opp}% من الحالات. الصفقة ربحت في كل الفترات، ومتوسطها أعلى من فخ الترند. التحفظ: بعد تصحيح الأرقام بقائمة المؤشر التاريخية نزل معامل الربح من ${P.old.pf} إلى ${P.pf}، ومنذ 2017 ربحها قريب من ربح السوق نفسه. في القنوات والمستطيلات والأنماط المتّسعة لا يحدث هذا، فلا تُعرض.`;
+ $('pttyp').innerHTML='<tr><th>النمط</th><th>الحالات</th><th>كسر للأعلى أولاً</th><th>النجاح</th><th>متوسط الصفقة</th><th>معامل الربح</th></tr>'+P.typ.map(r=>`<tr><td>${PNM[r[0]]}</td><td class="n">${num(r[1])}</td><td class="n">${r[2]}%</td><td class="n">${r[3]}%</td><td class="n pos">${sg2(r[4])}</td><td class="n">${r[5]}</td></tr>`).join('');
+ $('ptoth').innerHTML='<tr><th>النمط</th><th>الحالات</th><th>كسر للأعلى أولاً</th></tr>'+P.other.map(r=>`<tr><td>${r[0]}</td><td class="n">${num(r[1])}</td><td class="n">${r[2]}%</td></tr>`).join('');
+ $('ptper').innerHTML='<tr><th>الفترة</th><th>الصفقات</th><th>كسر للأعلى أولاً</th><th>النجاح</th><th>متوسط الصفقة</th><th>فوق السوق (20 جلسة)</th></tr>'+P.per.map(r=>`<tr><td>${r[0]}</td><td class="n">${num(r[1])}</td><td class="n">${r[2]}%</td><td class="n">${r[3]}%</td><td class="n pos">${sg2(r[4])}</td><td class="n">${sg2(r[5])}</td></tr>`).join('');
+ $('pttests').innerHTML=`<li><b>القاعدة:</b> خطّان عبر آخر 3 قمم و3 قيعان مؤكدة (عمر النمط 25 إلى 150 جلسة). إغلاق تحت الخط السفلي بـ 1% أو أكثر ثم إغلاق فوقه خلال 5 جلسات. الدخول افتتاح الجلسة التالية، الوقف تحت قاع الكسر، الهدف ضعف الوقف، والخروج الإجباري بعد 40 جلسة. التكلفة 0.2%.</li><li>${P.back}% فقط من كسور الأنماط ترجع داخل النمط خلال 5 جلسات، فالرجوع ليس القاعدة.</li><li>الكسر الكاذب للأعلى يتبعه كسر لأسفل في 30% فقط من الحالات، فلا يصلح إشارة خروج.</li><li>اختُبر على اليومي فقط. القائمة تضم الأسهم الموجودة اليوم فقط، وهذا يرفع الأرقام قليلاً.</li>`}
+ $('tlv').textContent='ميزة ضعيفة';$('tln').textContent=num(S.n)+' صفقة منذ 1996'+(S.weak?' · إغلاق واضح فوق الخط فقط':'');
+ $('tlkp').innerHTML=`<div class="k"><b>${S.back}%</b><span>من الكسور رجعت فوق الخط خلال 5 جلسات</span></div><div class="k"><b>${S.win}%</b><span>نسبة النجاح (الهدف ضعف الوقف)</span></div><div class="k"><b class="pos">${sg2(S.avg)}</b><span>متوسط الصفقة بعد التكلفة · ${S.days} جلسة</span></div><div class="k"><b class="wn">${sg2(R.ex)}</b><span>فوق السوق في 20 جلسة منذ ${R.since}</span></div>`;
+ $('tlverdict').innerHTML=`<b>الخلاصة:</b> خط الترند لا يرجع «دائماً». ${S.back}% من الكسور رجعت خلال 5 جلسات و${S.back25}% خلال 25 جلسة. الدخول بعد الرجوع ينجح ${S.win}% من المرات فقط، ويربح لأن الهدف ضعف الوقف. لكن السهم بعد الكسر الكاذب لم يتصرّف أفضل من سهم كسر فعلاً، فالربح يأتي من أن السهم في اتجاه صاعد لا من الفخ نفسه. استخدمها بمخاطرة صغيرة.`;
+ $('tltf').innerHTML='<tr><th>الفريم</th><th>الصفقات</th><th>كسور رجعت</th><th>النجاح</th><th>متوسط الصفقة</th><th>معامل الربح</th><th>البيانات</th></tr>'+S.tf.map(r=>`<tr><td>${r[0]}${r[5]<1?' <span class="pill neg">خاسر، غير معروض</span>':r[0]!='يومي'?' <span class="pill wn">غير معروض</span>':''}</td><td class="n">${num(r[1])}</td><td class="n">${r[2]}%</td><td class="n">${r[3]}%</td><td class="n ${r[4]<0?'neg':'pos'}">${sg2(r[4])}</td><td class="n">${r[5]}</td><td>${r[6]}</td></tr>`).join('');
+ $('tlper').innerHTML='<tr><th>الفترة</th><th>الصفقات</th><th>النجاح</th><th>متوسط الصفقة</th><th>فوق السوق (20 جلسة)</th></tr>'+S.per.map(r=>`<tr><td>${r[0]}</td><td class="n">${num(r[1])}</td><td class="n">${r[2]}%</td><td class="n pos">${sg2(r[3])}</td><td class="n">${sg2(r[4])}</td></tr>`).join('');
+ $('tlcmp').innerHTML=`<tr><th>الحدث</th><th>فوق السوق بعد 20 جلسة</th></tr><tr><td>كسر ثم رجوع فوق الخط (الفخ)</td><td class="n">${sg2(S.ex.sig)}</td></tr><tr><td>كسر بلا رجوع (كسر حقيقي)</td><td class="n">${sg2(S.ex.brk)}</td></tr><tr><td>لمس الخط والارتداد منه (ما يفعله المتداولون)</td><td class="n">${sg2(S.ex.touch)}</td></tr>`;
+ $('tltests').innerHTML=`<li><b>القاعدة:</b> خط عبر قاعين صاعدين مؤكدين (عمره 30 إلى 260 جلسة) لم يُغلق السعر تحته. إغلاق تحته بـ 0.4% أو أكثر، ثم خلال 5 جلسات شمعة يومية مكتملة تغلق فوق الخط بـ 1% أو أكثر.${S.weak?` الرجوع الذي يغلق فوق الخط بأقل من 0.5% نجح ${S.weak.win}% فقط بمتوسط ${sg2(S.weak.avg)}، فلا يُعرض.`:''} الدخول افتتاح الجلسة التالية، الوقف تحت قاع الكسر، الهدف ضعف الوقف، والخروج الإجباري بعد 40 جلسة. التكلفة 0.2%.</li>
+<li><b>اختبار رياضي:</b> غُيّرت الإعدادات 9 مرات (مدة الرجوع، عمق الكسر، دقة الخط، طول الخط)، ومعامل الربح بقي بين ${S.rob[0]} و${S.rob[1]}. النتيجة ثابتة لكنها صغيرة.</li>
+<li><b>اختبار فني:</b> عدد لمسات الخط (2 أو 3 أو 4 وأكثر) لا يغيّر نسبة الرجوع. نموذج من 19 عاملاً اختُبر على سنوات لم يرها (منذ 2014): أفضل 20% من الإشارات نجحت ${S.model.wtop}% بمعامل ربح ${S.model.top} مقابل ${S.model.all} للكل، وهو فرق لا يكفي لبناء درجات.</li>
+<li><b>اختبار إخباري:</b> تواريخ إعلانات الأرباح غير متاحة في مصدر البيانات، فاستُخدم حجم التداول والفجوة يوم الكسر دليلاً على وجود خبر. لا فرق في النتيجة بين كسر بحجم عالٍ وكسر بحجم عادي.</li>
+<li><b>تصحيح التحيز:</b> الأرقام محسوبة على الشركات التي كانت في المؤشر يوم الإشارة فعلاً (${num(S.n)} صفقة منذ 1996). بالطريقة القديمة (شركات اليوم فقط) كان معامل الربح ${S.old.pf}؛ بعد التصحيح ${S.pf}. الشركات التي خرجت من المؤشر لاحقاً أعطت ${S.gone.pf} فقط. الشركات المشطوبة ما زالت بلا أسعار، فالرقم الحقيقي أقل قليلاً.</li><li>شارة «أرباح» الصفراء تعني أن الشركة تعلن أرباحها خلال أيام. هي تنبيه فقط ولم تُختبر كشرط.</li>`}
+// --- insider buying (shown only while the market is below its 200-day average)
+let INO=-1,INSHOW=5,INT=[],INTG=15;try{INTG=+localStorage.getItem('rr-instg')||15}catch(e){}
+function insRow(t,i){const z=size(t),o=INO==i,v=t.val>=1e6?(t.val/1e6).toFixed(1)+'M':Math.round(t.val/1e3)+'K';return `<div class="tr${o?' open':''}${t.missed?' miss':''}" data-ins="${i}"><div class="rk">${i+1}</div><div class="sy"><b>${t.s}</b><span class="chip g${t.grade}">${t.grade}</span><span class="chip t-pt">${t.n} ${t.n>2?'مدراء':t.n==2?'مديران':'مدير'}</span>${ec(t)}${t.missed?'<span class="chip t-gap">فات، لا تطارد</span>':''}<span class="nm">${t.name}</span></div>
+<div class="nv"><i>الدخول</i>${fx(t.entry)}<small>حد الشراء ${fx(t.lim)}</small></div><div class="nv neg"><i>تحت قمة السنة</i>-${t.dd}%<small>القمة ${fx(t.hi)}</small></div><div class="nv"><i>اشتروا بـ</i>$${v}<small>${t.date}</small></div>
+<div class="nv"><i>خسارة مفترضة</i>${z?`<span class="neg">-${num(Math.round(z.loss))}</span>`:'—'}<small>-${t.risk}%</small></div><div class="nv pos"><i>الهدف</i>${fx(t.tgt)}<small>+${INTG}% · أو بعد ${t.left} جلسة</small></div><div class="nv"><i>الكمية</i>${z?num(z.n):'—'}${z?`<small>${num(Math.round(z.val))}</small>`:''}</div></div>
+<div class="tx"${o?'':' hidden'}><div>${o?`<p class="why"><b>درجة ${t.grade}:</b> ${(t.why||[]).length?t.why.join('، '):'لا شرط إضافي'}.<br><b>لماذا هذا السهم؟</b> ${t.n} من داخل الشركة (${t.titles}) اشتروا بـ $${num(t.val)}، آخر إعلان ${t.date}. السهم نازل ${t.dd}% عن قمة السنة، والسوق تحت متوسط 200 يوم.</p>`+tlChart(t):''}</div><div class="facts">${o?insFacts(t,z):''}<button class="btn x" data-copyins="${i}" style="margin-top:6px">نسخ الأمر</button><button class="btn" data-enterins="${i}">دخلت هذه الصفقة</button></div></div>`}
+function insFacts(t,z){const S=D.insstats,r=[],f=(a,b)=>r.push(`<div><span>${a}</span><b>${b}</b></div>`);
+ f('عدد المشترين من الداخل',t.n);f('مناصبهم',t.titles);f('قيمة شرائهم','$'+num(t.val));f('آخر إعلان',t.date);f('تحت قمة السنة','-'+t.dd+'%');f('تداول يومي','$'+t.adv+'M');
+ if(t.earn)f('إعلان الأرباح القادم',t.earn+' ⚠');f('صالحة لدخول جديد (جلسات)',t.vl<=0?'اليوم فقط':t.vl);f('الأمر','شراء محدد');f('لا تدفع أكثر من',t.lim);f('الهدف',t.tgt+' (+'+INTG+'%)');f('وصله تاريخياً',t.tgp+'% من الحالات');f('الخروج','عند الهدف أو بعد '+t.left+' جلسة، بلا وقف');
+ {const GG=D.insgrade[t.grade=='A'?'A':'B'];f('الدرجة',t.grade+(t.grade=='A'?' (الأقوى)':''));f('فوق السوق تاريخياً لهذه الدرجة','+'+GG.ex+'% · تفوّق '+GG.beat+'%');f('أغلقت بربح بعد 60 جلسة',GG.win+'%');f('أسوأ 5% (أساس الكمية)',GG.q05+'%')}
+ if(z){f('الكمية المقترحة',num(z.n)+' سهم'+(z.lim?' (حد 25% من رأس المال)':''));f('الخسارة المفترضة','-'+num(Math.round(z.loss)))}
+ return r.join('')}
+function calc(){const p=parseFloat($('cpx').value),c=parseFloat($('cpc').value);$('cout').innerHTML=p>0&&c==c?`الهدف: <b style="font-family:var(--m);color:var(--up)">${(Math.round(p*(1+c/100)*100)/100).toLocaleString('en')}</b> · الربح للسهم ${(Math.round(p*c)/100).toLocaleString('en')}`:'اكتب السعر والنسبة ليظهر سعر الهدف.'}
+let MJSHOW=6;
+function mjChart(t){const G=t.geo,C=G.bars,n=C.length,N=n+6,W=700,H=300,PL=6,PR=60,PT=14,PB=30,f=v=>v.toFixed(1);let lo=Infinity,hi=-Infinity;C.forEach(k=>{lo=Math.min(lo,k[2]);hi=Math.max(hi,k[1])});
+ const pd=(hi-lo)*.05;lo-=pd;hi+=pd;const X=i=>PL+(i+.5)*(W-PL-PR)/N,Y=v=>PT+(hi-Math.max(lo,Math.min(hi,v)))/(hi-lo)*(H-PT-PB),bw=Math.max(1,(W-PL-PR)/N*.6);
+ let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;direction:ltr" role="img" aria-label="شارت ${t.s} مع الخط ونقاط الشراء">`;
+ C.forEach((k,i)=>{const col=k[3]>=k[0]?'var(--up)':'var(--dn)',y1=Y(Math.max(k[0],k[3])),y2=Y(Math.min(k[0],k[3]));s+=`<line x1="${f(X(i))}" x2="${f(X(i))}" y1="${f(Y(k[1]))}" y2="${f(Y(k[2]))}" stroke="${col}"/><rect x="${f(X(i)-bw/2)}" y="${f(y1)}" width="${f(bw)}" height="${f(Math.max(1,y2-y1))}" fill="${col}"/>`});
+ s+=`<line x1="${f(X(G.line[0][0]))}" y1="${f(Y(G.line[0][1]))}" x2="${f(X(G.line[1][0]))}" y2="${f(Y(G.line[1][1]))}" stroke="var(--info)" stroke-width="2.2"/>`;
+ G.T.forEach(p=>s+=`<circle cx="${f(X(p[0]))}" cy="${f(Y(p[1]))}" r="${G.big?9:3.6}" fill="none" stroke="var(--warn)" stroke-width="${G.big?2.2:1.4}"/>`);
+ const mark=(i,txt,col)=>{const y=Y(C[i][2])+9,x=X(i);s+=`<path d="M${f(x)} ${f(y)}l5 9h-10z" fill="${col}"/><text x="${f(x)}" y="${f(y+21)}" fill="${col}" font-size="11" font-weight="600" text-anchor="middle">${txt}</text>`};
+ G.B.forEach(p=>{if(p[2])mark(p[0],'+'+p[1]+'%','var(--up)');else{const x=X(p[0]),y=Y(C[p[0]][2])+8;s+=`<circle cx="${f(x)}" cy="${f(y)}" r="2.6" fill="var(--dn)"/>`}});
+ if(G.e!=null){const i=G.e,a=Math.max(0,i-1),b=Math.min(n-1,i+2),y1=Y(Math.max(...C.slice(a,b+1).map(k=>k[1]))),y2=Y(Math.min(...C.slice(a,b+1).map(k=>k[2])));s+=`<ellipse cx="${f((X(a)+X(b))/2)}" cy="${f((y1+y2)/2)}" rx="${f((X(b)-X(a))/2+9)}" ry="${f((y2-y1)/2+9)}" fill="none" stroke="#ec407a" stroke-width="2.2"/>`;mark(i,'شراء','var(--up)')}
+ let yl=Y(t.line)+4,yc=Y(t.cur)+4;if(Math.abs(yl-yc)<12){const mid=(yl+yc)/2,up=t.cur>=t.line;yc=mid+(up?-7:7);yl=mid+(up?7:-7)}s+=`<text x="${W-PR+5}" y="${f(yl)}" fill="var(--info)" font-size="11" font-family="var(--m)">${t.line}</text><text x="${W-PR+5}" y="${f(yc)}" fill="var(--fg)" font-size="11" font-family="var(--m)">${t.cur}</text>`;return s+'</svg>'}
+function renderMJ(){const J=D.mj;if(!J||!$('mjb'))return;const L=J.list||[],B=L.filter(x=>x.state=='buy'),Wt=L.filter(x=>x.state=='wait'),S=J.stats,dn=J.mkt!=null&&J.mkt<0;
+ $('n-mj').textContent=B.length||'';$('mjcount').textContent=(J.mkt==null?'':`السوق ${sg(J.mkt)} عن متوسط 200 يوم · `)+`${B.length} كسرت · ${Wt.length} تنتظر`;
+ {const C=(D.perf||{}).cats||{},one=(k,nm)=>{const c=C[k];if(!c||!c.n)return nm+': لا صفقات بعد';const n=c.w+c.l;return `${nm}: ${c.n} صفقة · ربحت ${c.w} وخسرت ${c.l}${n?` (${c.rate}%)`:''}${c.open?` · ${c.open} مفتوحة`:''}`};
+ $('mjp').innerHTML='<b>الصفقات الوهمية التلقائية:</b> '+[one('mj|A','A'),one('mj|B','B'),one('mj|C','C')].join(' · ')+'. كل كسر جديد يُسجَّل تلقائياً: دخول من افتتاح اليوم التالي، وهدف ووقف بحركتين يوميتين. ابدأ بالمال الحقيقي حين تكمل الدرجة A 20 صفقة منتهية بنسبة قريبة من '+S.A.win+'%.';
+ if($('lpp'))$('lpp').textContent='الصفقات الوهمية التلقائية: '+one('lp','خط الانطلاق')+'.'}
+ const gl={A:'الدرجة A · '+S.A.win+'%',B:'الدرجة B · '+S.B.win+'%',C:'الدرجة C · لا تدخل'},mv=x=>x.moves.length?x.moves.map(m=>'+'+m+'%').join('، '):'—';
+ $('mjb').innerHTML=B.length?B.map(x=>`<article class="mjc"><header><b>${x.s}</b><span class="chip g-${x.grade}">${gl[x.grade]}</span><span class="note" style="margin:0">كسر يوم ${x.date}</span></header>
+<div class="mjf"><span>الدخول <b>${x.ref}</b></span><span>الهدف <b>${x.tgt}</b></span><span>الوقف <b>${x.stop}</b></span><span>المسافة لكل منهما <b>${x.move}%</b></span><span>السعر الآن <b>${x.cur}</b></span><span>الخط على <b>${x.touches}</b> ارتدادات</span><span>نقاط شراء قوية سابقة <b>${x.strong}</b> (${mv(x)})</span>${x.weak?`<span>كسرات ضعيفة <b>${x.weak}</b></span>`:''}</div>
+${x.fails.length?`<p class="note" style="margin:0;color:var(--dn)">كسر غير هادئ: ${x.fails.join('، ')}.</p>`:`<p class="note" style="margin:0;color:var(--up)">كسر هادئ: تحققت كل الشروط.</p>`}${mjChart(x)}</article>`).join(''):'<p class="none">لا يوجد سهم كسر خطه في آخر 3 جلسات.</p>';
+ const sh=Wt.slice(0,MJSHOW);$('mjw').innerHTML=Wt.length?sh.map(x=>`<article class="mjc"><header><b>${x.s}</b><span class="note" style="margin:0">ادخل عند إغلاق يومي فوق <b style="color:var(--warn);font-family:var(--m)">${x.next}</b></span></header>
+<div class="mjf"><span>السعر الآن <b>${x.cur}</b></span><span>بُعده عن الخط <b>${x.dist}%</b></span><span>الخط على <b>${x.touches}</b> ارتدادات</span><span>نقاط شراء قوية سابقة <b>${x.strong}</b> (${mv(x)})</span>${x.weak?`<span>كسرات ضعيفة <b>${x.weak}</b></span>`:''}</div>${mjChart(x)}</article>`).join(''):'<p class="none">لا يوجد سهم قريب من خطه الآن.</p>';
+ const mb=$('mjmore');mb.hidden=Wt.length<=MJSHOW;mb.textContent=`اعرض الباقي (${Wt.length-MJSHOW})`;
+ const row=(nm,o,hl)=>`<tr${hl?' class="hl"':''}><td>${nm}</td><td class="n">${num(o.n)}</td><td class="n">${o.win}%</td><td class="n">${o.avg==null?'—':sg(o.avg)}</td></tr>`;
+ $('mjs').innerHTML='<tr><th>الحالة</th><th>عدد الكسرات</th><th>نجح</th><th>متوسط الربح بعد 20 جلسة</th></tr>'+row('كل الكسرات',S)+row('كسر هادئ',S.calm)+row('كسر عنيف (أي شرط مخالف)',S.wild)+row('A: كسر هادئ والسوق تحت متوسط 200 يوم',S.A,1)+row('B: كسر هادئ والسوق فوق متوسطه',S.B)+row('الكسر التالي لخط أعطى نقطتين قويتين',S.third)+row('الكسر التالي لخط لم يعطِ أي نقطة قوية',S.none);
+ if(J.tf&&$('mjtf'))$('mjtf').innerHTML='<tr><th>الفريم</th><th>كل الكسرات</th><th>نجح</th><th>كسر هادئ</th><th>نجح</th></tr>'+`<tr><td>يوم (منذ 1996)</td><td class="n">${num(S.n)}</td><td class="n">${S.win}%</td><td class="n">${num(S.calm.n)}</td><td class="n">${S.calm.win}%</td></tr>`+[['h4','4 ساعات'],['h1','ساعة']].map(k=>`<tr><td>${k[1]}</td><td class="n">${num(J.tf[k[0]].n)}</td><td class="n">${J.tf[k[0]].win}%</td><td class="n">${num(J.tf[k[0]].calm.n)}</td><td class="n">${J.tf[k[0]].calm.win}%</td></tr>`).join('');
+ $('mjn').textContent=`"نجح" = صعد حركتين يوميتين قبل أن ينزل مثلهما خلال 60 جلسة؛ الشراء العشوائي يعطي نحو ${S.random}%. الدراسة على نحو 4,800 سهم أمريكي وأزواج فوركس، والخط مرسوم من الماضي فقط. حركة قوية بعد الكسر (3 حركات يومية فأكثر) تحصل في ${S.strongmove}% من الكسرات. نجاح الخط سابقاً لا يرفع فرصة الكسر التالي. الأرقام قبل العمولة، والشركات المشطوبة غير محسوبة. السوق الآن ${dn?'تحت':'فوق'} متوسط 200 يوم، فالكسر الهادئ اليوم درجته ${dn?'A':'B'}.`}
+let FXTF='d';const FXN={d:'يوم',h4:'4 ساعات',h1:'ساعة'};
+function renderFX(){const F=D.fx;if(!$('fxb'))return;if(!F){$('fxb').innerHTML='<p class="none">بيانات العملات لم تُحمَّل بعد. تظهر مع التحديث القادم.</p>';$('fxw').innerHTML='';return}
+ const L=F.list||[],nb=L.filter(x=>x.state=='buy').length;$('n-fx').textContent=nb||'';$('fxcount').textContent=`${F.ok} من ${F.n} زوجاً · آخر فحص ${F.at}`;
+ $('fxtf').innerHTML=Object.keys(FXN).map(k=>`<button data-fxtf="${k}" class="${k==FXTF?'on':''}">${FXN[k]} (${L.filter(x=>x.tf==k).length})</button>`).join('');
+ const B=L.filter(x=>x.tf==FXTF&&x.state=='buy'),W=L.filter(x=>x.tf==FXTF&&x.state=='wait'),mv=x=>x.moves.length?x.moves.map(m=>'+'+m+'%').join('، '):'—';
+ $('fxb').innerHTML=B.length?B.map(x=>`<article class="mjc"><header><b>${x.s}</b><span class="chip ${x.calm?'g-A':'g-C'}">${x.calm?'كسر هادئ':'كسر عنيف'}</span><span class="note" style="margin:0">كسر ${x.date}</span></header>
+<div class="mjf"><span>الدخول <b>${x.ref}</b></span><span>الهدف <b>${x.tgt}</b></span><span>الوقف <b>${x.stop}</b></span><span>المسافة لكل منهما <b>${x.move}%</b></span><span>السعر الآن <b>${x.cur}</b></span><span>الخط على <b>${x.touches}</b> ارتدادات</span><span>نقاط شراء قوية سابقة <b>${x.strong}</b></span></div>
+${x.fails.length?`<p class="note" style="margin:0;color:var(--dn)">${x.fails.join('، ')}.</p>`:''}${mjChart(x)}</article>`).join(''):`<p class="none">لا يوجد زوج كسر خطه الآن على فريم ${FXN[FXTF]}.</p>`;
+ $('fxw').innerHTML=W.length?W.map(x=>`<article class="mjc"><header><b>${x.s}</b><span class="note" style="margin:0">ادخل عند إغلاق شمعة ${FXN[FXTF]} فوق <b style="color:var(--warn);font-family:var(--m)">${x.next}</b></span></header>
+<div class="mjf"><span>السعر الآن <b>${x.cur}</b></span><span>بُعده عن الخط <b>${x.dist}%</b></span><span>الخط على <b>${x.touches}</b> ارتدادات</span><span>نقاط شراء قوية سابقة <b>${x.strong}</b> (${mv(x)})</span>${x.weak?`<span>كسرات ضعيفة <b>${x.weak}</b></span>`:''}</div>${mjChart(x)}</article>`).join(''):`<p class="none">لا يوجد زوج قريب من خطه على فريم ${FXN[FXTF]}.</p>`;
+ const S=F.stats;$('fxs').innerHTML='<tr><th>الفريم</th><th>الفترة</th><th>كل الكسرات</th><th>نجح</th><th>كسر هادئ</th><th>نجح</th><th>كسر عنيف نجح</th></tr>'+Object.keys(FXN).map(k=>`<tr><td>${FXN[k]}</td><td class="n">${S[k].since}–2026</td><td class="n">${num(S[k].n)}</td><td class="n">${S[k].win}%</td><td class="n">${num(S[k].calm.n)}</td><td class="n">${S[k].calm.win}%</td><td class="n">${S[k].wild.win}%</td></tr>`).join('');
+ $('fxn').textContent='"نجح" = صعد حركتين من حركات الشمعة قبل أن ينزل مثلهما خلال 60 شمعة. في العملات رمي العملة يعطي 50%، فكل الأرقام قريبة منه. بيانات الساعة تغطي نحو سنتين فقط، وعدد الحالات على 4 ساعات قليل. الهدف والوقف المعروضان هما قياس الدراسة (حركتان)، والأرقام قبل فرق السعر والعمولة.'}
+let LPSHOW=4;
+function renderLP(){const J=D.lp;if(!J||!$('lpb'))return;const L=J.list||[],B=L.filter(x=>x.state=='buy'),Wt=L.filter(x=>x.state=='wait'),S=J.stats,sl=x=>x.slope>5?'صاعد':x.slope<-5?'هابط':'أفقي',cs=x=>x.geo.step>1?` · كل شمعة = ${x.geo.step} أيام`:'';
+ $('lpcount').textContent=`${B.length} رجعت · ${J.total-B.length} قريبة`;
+ $('lpb').innerHTML=B.length?B.map(x=>`<article class="mjc"><header><b>${x.s}</b><span class="note" style="margin:0">لمس الخط يوم ${x.date}${cs(x)}</span></header>
+<div class="mjf"><span>الدخول <b>${x.ref}</b></span><span>الهدف <b>${x.tgt}</b></span><span>الوقف <b>${x.stop}</b></span><span>المسافة لكل منهما <b>${x.move}%</b></span><span>السعر الآن <b>${x.cur}</b></span><span>الخط على <b>${x.npts}</b> نقاط انطلاق</span><span>خط <b>${sl(x)}</b></span></div>${mjChart(x)}</article>`).join(''):'<p class="none">لا يوجد سهم رجع لخطه في آخر 3 جلسات.</p>';
+ $('lpw').innerHTML=Wt.length?Wt.slice(0,LPSHOW).map(x=>`<article class="mjc"><header><b>${x.s}</b><span class="note" style="margin:0">الخط عند <b style="color:var(--warn);font-family:var(--m)">${x.line}</b>${cs(x)}</span></header>
+<div class="mjf"><span>السعر الآن <b>${x.cur}</b></span><span>فوق الخط بـ <b>${x.dist}%</b></span><span>الخط على <b>${x.npts}</b> نقاط انطلاق</span><span>خط <b>${sl(x)}</b></span></div>${mjChart(x)}</article>`).join(''):'<p class="none">لا يوجد سهم قريب من خطه الآن.</p>';
+ const mb=$('lpmore');mb.hidden=Wt.length<=LPSHOW;mb.textContent=`اعرض الباقي (${Wt.length-LPSHOW})`;
+ const row=(nm,o)=>`<tr><td>${nm}</td><td class="n">${num(o.n)}</td><td class="n">${o.win}%</td></tr>`;
+ $('lps').innerHTML='<tr><th>الحالة</th><th>عدد مرات الرجوع للخط</th><th>نجح</th></tr>'+row('الكل',S)+row('خط على نقطتين',S.p2)+row('خط على 3 نقاط',S.p3)+row('خط على 4 نقاط فأكثر',S.p4)+row('السوق فوق متوسط 200 يوم',S.up)+row('السوق تحت متوسط 200 يوم',S.dn)}
+function renderBook(){const B=(D.perf||{}).book;if(!B||!$('bkkp'))return;const R=B.rules,usd=x=>(x<0?'-':'')+'$'+num(Math.abs(Math.round(x))),pct=x=>(x>0?'+':'')+x+'%',cl=x=>x>0?'pos':x<0?'neg':'';
+ $('n-book').textContent=B.open.length||'';$('bkstart').textContent=R.start;$('bkcap').textContent=num(R.cap);$('bkcount').textContent=`${B.open.length} مفتوحة · ${B.n} منتهية · ${B.pending.length} تنتظر`;
+ $('bkkp').innerHTML=[['قيمة الحساب',usd(B.total)],['العائد',pct(B.ret)],['صفقات منتهية',B.n],['نسبة النجاح',B.n?Math.round(100*B.wins/B.n)+'%':'—'],['ربح غير محقق',usd(B.unreal)],['صفقات تجاوزتها بسبب الحدود',B.skipped]].map(k=>`<div class="k"><span>${k[0]}</span><b>${k[1]}</b></div>`).join('');
+ const nm=x=>(KIND[x.kind]||x.kind)+(x.cat.includes('|')?' '+x.cat.split('|')[1]:''),none=(n,t)=>`<tr><td colspan="${n}" class="none">${t}</td></tr>`;
+ $('bko').innerHTML='<tr><th>السهم</th><th>النوع</th><th>تاريخ الإشارة</th><th>الدخول</th><th>المبلغ</th><th>الآن</th><th>الربح</th></tr>'+(B.open.length?B.open.map(x=>`<tr><td>${x.s}</td><td>${nm(x)}</td><td class="n">${x.d}</td><td class="n">${x.entry}</td><td class="n">${usd(x.size)}</td><td class="n ${cl(x.ret)}">${pct(x.ret)}</td><td class="n ${cl(x.pnl)}">${usd(x.pnl)}</td></tr>`).join(''):none(7,'لا صفقات مفتوحة.'));
+ $('bkp').innerHTML='<tr><th>السهم</th><th>النوع</th><th>نسبة الدراسة</th><th>السعر المرجعي</th><th>الهدف</th><th>الوقف</th></tr>'+(B.pending.length?B.pending.map(x=>`<tr><td>${x.s}</td><td>${nm(x)}</td><td class="n">${x.prior}%</td><td class="n">${x.entry}</td><td class="n">${x.tgt??'—'}</td><td class="n">${x.stop??'—'}</td></tr>`).join(''):none(6,'لا شيء ينتظر.'));
+ $('bkc').innerHTML='<tr><th>السهم</th><th>النوع</th><th>الدخول</th><th>الخروج</th><th>المبلغ</th><th>العائد</th><th>الربح</th></tr>'+(B.closed.length?B.closed.map(x=>`<tr><td>${x.s}</td><td>${nm(x)}</td><td class="n">${x.d}</td><td class="n">${x.exit}</td><td class="n">${usd(x.size)}</td><td class="n ${cl(x.ret)}">${pct(x.ret)}</td><td class="n ${cl(x.pnl)}">${usd(x.pnl)}</td></tr>`).join(''):none(7,'لا صفقات منتهية بعد.'));
+ $('bkv').textContent='النسخة '+R.v;
+ $('bkr').innerHTML=[R.only?'أتداول إشارة واحدة فقط: عكس المتداولين، الهبوط الحاد بحجم عالٍ. هي الأقوى في اختبار الحساب الكامل منذ 2007.':`أتداول فقط الأنواع التي نجحت في الدراسة ${R.minprior}% أو أكثر، وأترك أي نوع أوقفته الأداة لضعف نتائجه الحية.`,`أخاطر بـ ${R.risk*100}% من الحساب في الصفقة حين يوجد وقف محدد، وإلا أدخل بـ ${R.flat*100}% من الحساب.`,`لا تزيد الصفقة الواحدة عن ${R.maxpos*100}% من الحساب.`,`لا أفتح أكثر من ${R.maxopen} صفقات معاً.`,`لا أفتح أكثر من ${R.perday} صفقات جديدة في اليوم، وأختار الأعلى نسبة.`,'الدخول من افتتاح الجلسة التالية للإشارة، والخروج بهدف ووقف ومدة النوع نفسه. لا أحرّك الوقف ولا أضاعف بعد الخسارة.','العائد محسوب بعد خصم تكلفة التداول المقدّرة.'].map(x=>`<li>${x}</li>`).join('');
+ $('bkt').textContent=B.types.length?B.types.map(x=>`${(KIND[x[0].split('|')[0]]||x[0].split('|')[0])}${x[0].includes('|')?' '+x[0].split('|').slice(1).join(' '):''} (${x[1]}%)`).join(' · '):'لا يوجد نوع يحقق الشرط الآن.'}
+let CTF='all';
+let DCL=[];function renderDC(){const Z=D.dc;if(!Z||!$('dcl'))return;const S=Z.stats,p=v=>(v>0?'+':'')+v+'%';DCL=Z.list.map(c=>({...c,ok:c.chg>-8&&c.cur<=c.sig*1.02,deep:c.chg<=-8}));const nOk=DCL.filter(c=>c.ok).length;
+ const GF=new Set(((D.fb||{}).list||[]).map(c=>c.s));$('dccount').textContent=`${DCL.length} سهماً · ${nOk} ضمن سعر الدخول`;
+ $('dcv').innerHTML=`<b>لماذا هنا؟</b> وجدها روبوت البحث: كحساب كامل منذ 1996 أعطت ${p(S.cagr)} في السنة مقابل ${p(S.base)} للقاعدة الحالية، وأعلى منها في نصفي التاريخ (${p(S.h1)} و${p(S.h2)})، وأسوأ هبوط للحساب ${S.dd}%. ${S.win}% من الصفقات رابحة. لكنها ما زالت أقل من مجرد الاحتفاظ بأسهم المؤشر (${p(S.hold)}).<br><b>فحص 2026-12-04:</b> تفوقت على القاعدة الحالية في 24 سنة من 31 وفي كل فترة 5 سنوات، وصمدت عند تغيير الرقم (10 إلى 40 يوماً) والإعدادات. لكن الدخول في أيام عشوائية بنفس العدد أعطى 6.6% إلى 8.9% في السنة، أي قريباً منها: أغلب تفوقها لأن إشاراتها كثيرة فيبقى المال مستثمراً، لا لأن الإشارة نفسها أذكى.`;
+ $('dcl').innerHTML='<tr><th>السهم</th><th>تاريخ الإشارة</th><th>سعر الإشارة</th><th>الآن</th><th>التغير</th><th>الهدف</th><th>للهدف</th><th>وقف 20%</th><th>الحالة</th><th>دخلت؟</th></tr>'+(DCL.length?DCL.map((c,i)=>`<tr${GF.has(c.s)?' class="gold"':''}><td><b>${c.s}</b>${GF.has(c.s)?'<span class="xb" style="color:#b8860b;border-color:#d4af37">+ اختراق فاشل</span>':''}</td><td class="n">${c.date}</td><td class="n">${c.sig}</td><td class="n">${c.cur}</td><td class="n ${c.chg>0?'pos':c.chg<0?'neg':''}">${sg(c.chg)}</td><td class="n">${c.tgt}</td><td class="n pos">+${c.up}%</td><td class="n">${c.stop}</td><td>${c.ok?'<span class="pos">ضمن سعر الدخول</span>':c.deep?'<span style="color:var(--warn)">نزل 8%+ تحت سعر الإشارة</span>':'<span class="mut">فوق سعر الإشارة: لا تطارد</span>'}</td><td>${(o=>o?`<span class="pos">داخل ✓ ${o.entry}</span>`:`<button class="btn w" data-enter="dc${i}">دخلت</button>`)(TR.find(x=>x.status=='open'&&x.s==c.s))}</td></tr>`).join(''):'<tr><td colspan="10" class="none">لا يوجد سهم الآن.</td></tr>')+(()=>{const seen=new Set([...DCL,...((D.fb||{}).list||[]),...((D.ct||{}).cand||[])].map(c=>c.s));return TR.filter(x=>x.status=='open'&&x.kind=='ct'&&!seen.has(x.s)).map(x=>{const m=(D.mine||{})[x.s];return `<tr class="gold"><td><b>${esc(x.s)}</b><span class="xb">صفقتك: خرجت إشارتها من القائمة</span></td><td class="n">${(x.opened||'').slice(0,10)}</td><td class="n">${esc(x.entry)}</td><td class="n">${m?m.cur:'—'}</td><td class="n ${m&&m.chg>0?'pos':m&&m.chg<0?'neg':''}">${m?sg(m.chg):'—'}</td><td class="n">${esc(x.level||'—')}</td><td class="n pos">${m&&x.level?'+'+Math.round((x.level/m.cur-1)*1000)/10+'%':'—'}</td><td class="n">${esc(x.stop||'—')}</td><td>${m?esc(m.flag):'—'}</td><td><span class="pos">داخل ✓ ${esc(x.entry)}</span></td></tr>`}).join('')})()}
+let FBL=[];function renderFB(){const Z=D.fb;if(!Z||!$('fbl'))return;const S=Z.stats,p=v=>(v>0?'+':'')+v+'%';const inDC=new Set(((D.dc||{}).list||[]).map(c=>c.s));FBL=Z.list.filter(c=>!inDC.has(c.s)).map(c=>({...c,ok:c.chg>-8&&c.cur<=c.sig*1.02,deep:c.chg<=-8}));
+ $('fbcount').textContent=`${FBL.length} سهماً · ${FBL.filter(c=>c.ok).length} ضمن سعر الدخول`;
+ $('fbv').innerHTML=`<b>فحص ${S.d}:</b> كحساب كامل منذ 1996 أعطت ${p(S.cagr)} في السنة، ${S.win}% من الصفقات رابحة، وأسوأ هبوط للحساب ${S.dd}% (الأقل بين الطرق). رابحة في كل فترة 5 سنوات (${S.per.map(p).join('، ')}). الدخول العشوائي بنفس العدد أعطى ${S.rnd}، فهي فوقه بقليل. عند تغيير أرقامها بقي العائد بين ${p(S.lo)} و${p(S.hi)}. منذ 2011 هي أضعف من كسر قاع 20 يوماً (${p(S.dc)} إجمالاً)، وكلتاهما أقل من الاحتفاظ بأسهم المؤشر (${p(S.hold)}).`;
+ $('fbl').innerHTML='<tr><th>السهم</th><th>تاريخ الإشارة</th><th>سعر الإشارة</th><th>الآن</th><th>التغير</th><th>الهدف</th><th>للهدف</th><th>وقف 20%</th><th>الحالة</th><th>دخلت؟</th></tr>'+(FBL.length?FBL.map((c,i)=>`<tr><td><b>${c.s}</b></td><td class="n">${c.date}</td><td class="n">${c.sig}</td><td class="n">${c.cur}</td><td class="n ${c.chg>0?'pos':c.chg<0?'neg':''}">${sg(c.chg)}</td><td class="n">${c.tgt}</td><td class="n pos">+${c.up}%</td><td class="n">${c.stop}</td><td>${c.ok?'<span class="pos">ضمن سعر الدخول</span>':c.deep?'<span style="color:var(--warn)">نزل 8%+ تحت سعر الإشارة</span>':'<span class="mut">فوق سعر الإشارة: لا تطارد</span>'}</td><td>${(o=>o?`<span class="pos">داخل ✓ ${o.entry}</span>`:`<button class="btn w" data-enter="fb${i}">دخلت</button>`)(TR.find(x=>x.status=='open'&&x.s==c.s))}</td></tr>`).join(''):'<tr><td colspan="10" class="none">لا إشارة الآن. إشارات هذه الطريقة قليلة.</td></tr>')}
+function renderCT(){renderDC();renderFB();if(!$('ctl'))return;const C=(D.ct||{}).cand||[],St=(D.ct||{}).st||{},X=D.ctx,Rc=D.ctrec||{},KN={panic:'هبوط حاد بحجم عالٍ',lo52:'كسر قاع 52 أسبوعاً (أضعف)'};
+ const unp=c=>c.ext&&(c.unproven??(c.k=='lo52')),L=C.filter(c=>c.act=='buy_contra').map(c=>({...c,unp:unp(c),stop:Math.round(c.sig*0.8*100)/100,up:Math.round((c.tgt/c.cur-1)*1000)/10,ok:!unp(c)&&c.chg>-8&&c.cur<=c.sig*1.02,deep:c.chg<=-8}));
+ const rk=c=>c.ok?0:c.unp?3:c.deep?2:1,kk=c=>c.k=='panic'?0:1;L.sort((a,b)=>(rk(a)-rk(b))||(kk(a)-kk(b))||((a.grade||'Z').localeCompare(b.grade||'Z'))||(Math.abs(a.chg)-Math.abs(b.chg)));
+ CTL=L;const sh=L.filter(c=>CTF=='all'||(CTF=='ok'?c.ok:CTF=='A'?c.grade=='A':CTF=='in'?!c.ext:c.ext)),nOk=L.filter(c=>c.ok).length;
+ $('n-ct').textContent=nOk||'';$('ctcount').textContent=`${L.length} سهماً · ${nOk} ضمن سعر الدخول`;
+ $('ctf').innerHTML=[['all','الكل'],['ok','ضمن سعر الدخول'],['A','الدرجة A'],['in','داخل S&P 500'],['ext','خارج المؤشر']].map(x=>`<button data-ctf="${x[0]}" class="${x[0]==CTF?'on':''}">${x[1]}</button>`).join('');
+ $('ctl').innerHTML='<tr><th>السهم</th><th>الإشارة</th><th>الدرجة</th><th>تاريخها</th><th>سعر الإشارة</th><th>الآن</th><th>التغير</th><th>الهدف</th><th>للهدف</th><th>وقف 20%</th><th>الحالة</th><th>دخلت؟</th></tr>'+(sh.length?sh.map(c=>`<tr><td><b>${c.s}</b>${c.ext?'<span class="xb">خارج المؤشر</span>':''}</td><td>${KN[c.k]||c.k}</td><td class="n">${c.grade||'—'}</td><td class="n">${c.date}</td><td class="n">${c.sig}</td><td class="n">${c.cur}</td><td class="n ${c.chg>0?'pos':c.chg<0?'neg':''}">${sg(c.chg)}</td><td class="n">${c.tgt}</td><td class="n pos">+${c.up}%</td><td class="n">${c.stop}</td><td>${c.unp?'<span class="mut">غير مثبت خارج المؤشر</span>':c.ok?'<span class="pos">ضمن سعر الدخول</span>':c.deep?'<span style="color:var(--warn)">نزل 8%+ تحت سعر الإشارة: قريب من الوقف</span>':'<span class="mut">فوق سعر الإشارة: لا تطارد</span>'}</td><td>${(o=>o?`<span class="pos">داخل ✓ ${o.entry}</span>`:`<button class="btn w" data-enter="ct${CTL.indexOf(c)}">دخلت</button>`)(TR.find(x=>x.status=='open'&&x.s==c.s))}</td></tr>`).join(''):'<tr><td colspan="12" class="none">لا يوجد سهم بهذا الشرط الآن.</td></tr>');
+ {const d=new Date(),f=z=>+new Intl.DateTimeFormat('en-US',{timeZone:z,hour:'numeric',hourCycle:'h23'}).format(d),off=(f('Asia/Riyadh')-f('America/New_York')+24)%24,t=(h,m)=>`${h+off>12?h+off-12:h+off}:${String(m).padStart(2,'0')}`;
+  $('cttime').innerHTML=`<b>وقت الدخول:</b> افتتاح السوق الأمريكي، الساعة ${t(9,30)} مساءً بتوقيت الرياض، في الجلسة التالية للإشارة، ما دام السهم «ضمن سعر الدخول». فُحص كل وقت من الافتتاح حتى الإغلاق، في أول 5 جلسات بعد الإشارة (1,059 إشارة على أسهم S&P 500 بالساعة، 2024 إلى 2026): لا ساعة أرخص من الافتتاح بشكل ثابت. الساعة الأولى (حتى ${t(10,30)}) كانت أرخص 0.2% في المتوسط، لكن في نصف الفترة فقط، وهذا صغير أمام متوسط ربح الإشارة. لا تنتظر نزولاً إضافياً: الأسهم التي لا تنزل هي غالباً الأفضل.`}
+ $('ctnote').textContent='ضمن سعر الدخول: من 8% تحت سعر الإشارة إلى 2% فوقه. أسهم كسر قاع 52 أسبوعاً خارج المؤشر غير مثبتة في الدراسة، فهي معروضة في الآخر للمتابعة فقط. الوقف 20% تحت سعر الإشارة (ثابت). الهدف = متوسط صعود هذه الإشارة في 60 جلسة. الأسهم الكثيرة في نفس الأيام تنجح أو تفشل مع بعض: اختر من قطاعات مختلفة. اضغط «دخلت» بعد الشراء: تُحفظ الصفقة في «سجلي» وتتابعها الأداة كل ساعتين، وتنبّهك عند الوقف أو الهدف أو نهاية 60 جلسة أو نزول 10% تحت دخولك. للعلم: في الدراسة (14,722 إشارة) النزول بعد الدخول لم يجعل بقية الصفقة أسوأ، بل كان ما بعده أفضل قليلاً من المعتاد. لذلك الخروج يكون عند الوقف فقط، لا عند أول نزول.';
+ const one=k=>{const r=Rc[k];if(!r||!r.n)return KN[k]+': لا صفقات بعد';return `${KN[k]}: ${r.n} صفقة · وصلت الهدف ${r.w} · خسرت ${r.l} · مفتوحة ${r.open}${r.avg!=null?` (متوسطها الآن ${sg(r.avg)}، ${r.under} تحت سعر دخولها)`:''}`};
+ $('ctrec').innerHTML='<b>الصفقات الوهمية منذ '+((Rc.panic||{}).since||'—')+':</b> '+one('panic')+' · '+one('lo52')+'. هذه الإشارة بلا وقف في الدراسة، فالخسارة لا تُسجَّل إلا بعد انتهاء المدة (88 يوماً). لهذا انظر لمتوسط المفتوحة أيضاً.';
+ {const A=D.ctall||[];if($('caall')){const mine=s=>TR.some(x=>x.s==s&&x.kind=='ct'),gp=a=>{const o=a.filter(x=>x.st=='open'&&x.ret!=null),r=o.map(x=>x.ret);return `${a.length} سهماً · وصلت الهدف ${a.filter(x=>x.st=='win').length} · خسرت ${a.filter(x=>x.st=='loss').length} · مفتوحة ${a.filter(x=>x.st=='open').length} (${r.filter(v=>v>0).length} فوق دخولها، ${r.filter(v=>v<=0).length} تحته${r.length?'، متوسطها '+sg(Math.round(r.reduce((a,b)=>a+b,0)/r.length*10)/10):''})`},yes=A.filter(x=>mine(x.s)),no=A.filter(x=>!mine(x.s));
+  $('cacount').textContent=A.length?'منذ '+A[A.length-1].d:'';$('casum').innerHTML=`<b>دخلتها:</b> ${yes.length?gp(yes):'لا شيء بعد'}<br><b>لم تدخلها:</b> ${no.length?gp(no):'—'}`;
+  const SL={win:'<span class="pos">وصلت الهدف</span>',loss:'<span class="neg">خسرت</span>',open:'مفتوحة'};
+  $('caall').innerHTML='<tr><th>السهم</th><th>الإشارة</th><th>الدرجة</th><th>التاريخ</th><th>الدخول</th><th>النتيجة</th><th>الحالة</th><th>أنت</th></tr>'+(A.some(x=>x.st!='win')?A.filter(x=>x.st!='win').map(x=>`<tr><td><b>${x.s}</b>${x.x?'<span class="xb">خارج المؤشر</span>':''}</td><td>${x.k=='panic'?'هبوط حاد':'قاع 52 أسبوعاً'}</td><td class="n">${x.g||'—'}</td><td class="n">${x.d}</td><td class="n">${x.entry??'يُحسب الليلة'}</td><td class="n ${x.ret>0?'pos':x.ret<0?'neg':''}">${x.ret!=null?sg(x.ret):'—'}</td><td>${SL[x.st]||x.st}</td><td>${mine(x.s)?'<span class="pos">دخلتها ✓</span>':'—'}</td></tr>`).join(''):'<tr><td colspan="8" class="none">لا إشارات مفتوحة. التي وصلت الهدف تُحذف من الجدول وتبقى في العدد أعلاه.</td></tr>')}}
+ {const A=D.ctacct;if(A&&$('ctacct')){const p=v=>(v>0?'+':'')+v+'%';$('ctacct').innerHTML=`<tr><th>الطريقة</th><th>العائد السنوي</th><th>أسوأ هبوط للحساب</th><th>${A.h1||"النصف الأول"}</th><th>${A.h2||"النصف الثاني"}</th><th>2000–2002</th><th>صفقات رابحة</th></tr>`+A.rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${p(r[1])}</td><td class="n neg">${r[2]}%</td><td class="n">${p(r[3])}</td><td class="n">${p(r[4])}</td><td class="n">${r[6]!=null?p(r[6]):'—'}</td><td class="n">${r[5]?r[5]+'%':'—'}</td></tr>`).join('');
+  $('ctav').innerHTML='<b>الخلاصة:</b> أغلب الصفقات تربح فعلاً (نحو الثلثين)، لكن الخاسرة أكبر من الرابحة، فالحساب كله ربح أقل من شراء نفس الأسهم والاحتفاظ بها. الهدف 1.5 ضعف القديم بقي أفضل في نصفي التاريخ منذ 1996. الهبوط الحاد أقوى من قاع 52 أسبوعاً، لكن وحده لم يكن أفضل قبل 2011، فالإشارتان باقيتان. في انهيار 2000–2002 خسرت القاعدة 10% بينما بقيت الأسهم نفسها +4%.';
+  $('ctan').textContent=`الاختبار منذ ${A.since||2007}: 10 صفقات معاً، كل واحدة 10% من الحساب، على ${A.names} سهماً من S&P 500 في الفترات التي كانت فيها داخل المؤشر فقط، دخول حتى 20 جلسة بعد الإشارة ما دام السهم ضمن سعر الدخول، خروج عند الهدف أو بعد 60 جلسة، بعد خصم 0.1% للصفقة. الوقف 20% خفّض العائد في الاختبار ولم يخفّض أسوأ هبوط، لكن البيانات للشركات التي بقيت فقط، والوقف يحمي من سهم ينهار ولا يعود، فبقي. البيانات تغطي ${A.cover||'—'}% فقط من أعضاء المؤشر منذ 1996، والباقي شركات شُطبت أو اندمجت ولا أسعار لها. لو كانت صفقاتها تخسر 2.8% أو أكثر في المتوسط، تصير القاعدة كلها بلا ربح. كل الأرقام سقف أعلى. آخر اختبار ${A.d}.`}}
+ $('ctf').querySelectorAll('button').forEach(b=>b.onclick=()=>{CTF=b.dataset.ctf;renderCT()});
+ const row=(nm,o,note)=>o?`<tr><td>${nm}</td><td class="n">${num(o.n)}</td><td class="n">${o.pos60}%</td><td class="n">+${o.raw60}%</td><td class="n pos">+${o.ex60}%</td><td>${note||''}</td></tr>`:'';
+ $('ctstudy').innerHTML='<tr><th>الإشارة</th><th>الحالات</th><th>صعد بعد 60 جلسة</th><th>متوسط الصعود</th><th>التفوق على السوق</th><th></th></tr>'+row('هبوط حاد · S&P 500',St.panic)+row('قاع 52 أسبوعاً · S&P 500',St.lo52)+(X?row('هبوط حاد · خارج المؤشر',X.panic,'ثابت في نصفي التاريخ')+row('قاع 52 أسبوعاً · خارج المؤشر',X.lo52,'<span class="mut">غير ثابت</span>'):'');
+ $('ctsn').textContent=X?`خارج المؤشر: ${X.names} سهماً سيولتها 20 مليون دولار يومياً أو أكثر. الدرجات تفرّق هناك أيضاً: الدرجة A وصلت هدفها ${X.hit.A}% من المرات مقابل ${X.hit.C}% للدرجة C، لذلك تُعرض فقط A وB. البيانات للشركات التي بقيت فقط، فالأرقام سقف أعلى. كل الأرقام قبل العمولة.`:''}
+function renderIns(){const I=D.ins,S=D.insstats;if(!S)return;const r1=v=>Math.round(v*10)/10;
+ INT=I&&I.on&&I.deep!==false?(I.list||[]).map(t=>({...t,kind:'ins',entry:t.cur,risk:r1((1-t.stop/t.cur)*100),share:Math.min(3,I.list.length),lab:['الهدف','الدخول','خسارة مفترضة'],tgt:Math.round(t.cur*(1+INTG/100)*100)/100,tgp:((D.insgrade||{})[t.grade=='A'?'A':'B']||S).tg.find(r=>r[0]==INTG)?.[1]})):[];
+ const shown=INT.slice(0,INSHOW);
+ $('insl').innerHTML=!I?'<p class="none big">تعذّر جلب إعلانات المدراء في آخر تحديث.</p>':!I.on?`<p class="none big">الشرط غير متحقق الآن: السوق فوق متوسط 200 يوم (${sg(I.mkt)}). في هذا الوضع تقليد المدراء لا يتفوق على السوق، فلا تُعرض أسهم.</p>`:I.deep===false?`<p class="none big">السوق ${sg(I.mkt)} تحت متوسط 200 يوم فقط، وهذه منطقة وسط. تاريخياً الدرجة A فيها لم تتفوق على السوق (+1.6% فقط)، فلا تُعرض أسهم حتى ينزل السوق 5% أو أكثر تحت متوسطه. الأداة تسجّل ${(I.list||[]).length} سهماً في السجل الورقي لتقيس هذه المنطقة.</p>`:INT.length?`<div class="stale" style="border-color:var(--warn);color:var(--warn);background:#e0a43a14">كل هذه الأسهم رهان واحد على ارتداد السوق، فتتقاسم مخاطرة صفقة واحدة. لا تدخلها كلها.</div><div class="bl"><div class="hd"><div>#</div><div>السهم</div><div class="nv">الدخول</div><div class="nv">تحت قمة السنة</div><div class="nv">اشتروا بـ</div><div class="nv">خسارة مفترضة ($)</div><div class="nv">الهدف</div><div class="nv">الكمية ($)</div></div>${shown.map(insRow).join('')}</div>`:'<p class="none big">لا يوجد سهم يحقق الشروط اليوم.</p>';
+ $('inscount').textContent=I?`السوق ${sg(I.mkt)} عن متوسط 200 يوم`+(INT.length?` · ${shown.length} معروضة من ${INT.length}`:''):'';$('n-ins').textContent=INT.length||'';
+ $('insmore').hidden=INT.length<=INSHOW;$('insmore').textContent=`عرض الكل (${INT.length})`;
+ $('instg').innerHTML=S.tg.filter(r=>r[0]>=10).map(r=>`<button data-tg="${r[0]}" class="${r[0]==INTG?'on':''}">+${r[0]}%</button>`).join('');
+ {const TA=(D.insgrade||{}).A?.tg||S.tg,g=TA.find(r=>r[0]==INTG)||TA[3],gb=S.tg.find(r=>r[0]==INTG)||S.tg[3];$('instgn').textContent=`الدرجة A: وصلته ${g[1]}% خلال 60 جلسة، متوسط +${g[2]}% · كل الدرجات: ${gb[1]}%`}
+ $('instgt').innerHTML='<tr><th>الهدف</th><th>وصله</th><th>متوسط الصفقة</th><th>متوسط المدة (جلسات)</th></tr>'+S.tg.map(r=>`<tr><td>+${r[0]}%</td><td class="n">${r[1]}%</td><td class="n pos">+${r[2]}%</td><td class="n">${r[3]}</td></tr>`).join('')+`<tr><td>بلا هدف (60 جلسة)</td><td class="n">—</td><td class="n pos">+${S.avg}%</td><td class="n">60</td></tr>`;
+ {const K=D.inscouncil;if(K){$('cnd').textContent='5 مستشارين · 3 جولات · '+K.date;
+ $('cnv').innerHTML='<b>الحكم: لا مال حقيقي الآن.</b> المستشارون الخمسة (Lynch وMarks وTaleb وThorp وBuffett) اتفقوا: الميزة غير مثبتة بعد حساب الشركات المشطوبة والتكلفة، فالقائمة للقياس على الورق فقط. شرط البدء: الدرجة A تتفوق على السوق بـ +'+K.bar+'% أو أكثر في 2022–2026 بعد التكلفة وتعديل تقلب السهم (الآن +'+K.net22+'%)، و30 صفقة ورقية أو أكثر من فترتي نزول عميق تتفوق على السوق. إن بدأت: لا تتجاوز 3% من رأس مالك.';
+ $('cnb').innerHTML='<tr><th>السوق تحت متوسطه بـ</th><th>الحالات</th><th>فوق السوق</th><th>بعد تعديل التقلب</th><th>تفوّق</th></tr>'+K.bands.map(r=>`<tr><td>${r[0]}</td><td class="n">${num(r[1])}</td><td class="n ${r[2]>3?'pos':''}">+${r[2]}%</td><td class="n">+${r[3]}%</td><td class="n">${r[4]}%</td></tr>`).join('');
+ $('cnf').innerHTML='<tr><th>الفترة</th><th>المحسوب</th><th>لو المشطوبة مثل السوق</th><th>لو خسرت 30%</th><th>لو خسرت كلها</th></tr>'+K.fill.map(r=>{const p=K.per.find(x=>x[0]==r[0])||[];return `<tr><td>${r[0]}</td><td class="n">+${p[2]}%</td><td class="n">${sg(r[1])}</td><td class="n">${sg(r[2])}</td><td class="n neg">${sg(r[3])}</td></tr>`}).join('');
+ $('cnn').textContent='نسبة الحالات بلا أسعار اليوم (شركات شُطبت أو اندمجت أو غيّرت رمزها): '+K.per.map(r=>r[0]+' '+r[4]+'%').join('، ')+'. متوسط تقلب أسهم الدرجة A '+K.beta+' ضعف السوق، فجزء من ربحها مجرد ارتداد سوق. القائمة تظهر فقط حين ينزل السوق 5% أو أكثر تحت متوسطه، وكل الأسهم تُسجَّل على الورق في كل المناطق ليُقاس كل منها وحده. التفاصيل الكاملة في sessions/2026-11-19-insider-signal/verdict.md.'}}
+ {const Gr=D.insgrade;if(Gr){$('insgr').innerHTML='<tr><th>الشرط</th><th>نقاط</th><th>الحالات</th><th>فوق السوق (60 جلسة)</th><th>تفوّق</th></tr>'+Gr.pts.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]>0?'+':''}${r[1]}</td><td class="n">${num(r[2])}</td><td class="n pos">+${r[3]}%</td><td class="n">${r[4]}%</td></tr>`).join('');
+ $('insgg').innerHTML='<tr><th>الدرجة</th><th>الحالات</th><th>فوق السوق</th><th>تفوّق</th><th>أغلقت بربح</th><th>قبل 2018</th><th>من 2018</th></tr>'+`<tr><td><span class="chip gA">A</span> نقطتان فأكثر</td><td class="n">${num(Gr.A.n)}</td><td class="n pos">+${Gr.A.ex}%</td><td class="n">${Gr.A.beat}%</td><td class="n">${Gr.A.win}%</td><td class="n">+${Gr.A.old[1]}% (${Gr.A.old[2]}%)</td><td class="n">+${Gr.A.new[1]}% (${Gr.A.new[2]}%)</td></tr><tr><td><span class="chip gB">B</span>/<span class="chip gC">C</span> أقل</td><td class="n">${num(Gr.B.n)}</td><td class="n pos">+${Gr.B.ex}%</td><td class="n">${Gr.B.beat}%</td><td class="n">${Gr.B.win}%</td><td class="n">—</td><td class="n">—</td></tr><tr><td>الدرجة A والسوق فوق متوسطه</td><td class="n">${num(Gr.out.n)}</td><td class="n">${Gr.out.ex}%</td><td class="n">${Gr.out.beat}%</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>`;
+ $('insnoise').textContent='شروط اختُبرت ولم تُضف لأنها لم تفرّق داخل الشرط: '+Gr.noise.map(r=>r[0]+' (+'+r[2]+'%، تفوّق '+r[3]+'%)').join('، ')+'. حتى الدرجة A لا تنفع حين السوق فوق متوسطه، لذلك يبقى شرط السوق أساسياً.'}}
+ calc();
+ $('insn').textContent=num(S.n)+' حالة منذ '+S.since;
+ $('inskp').innerHTML=`<div class="k"><b>${S.win}%</b><span>أغلقت بربح بعد 60 جلسة</span></div><div class="k"><b class="pos">+${S.ex}%</b><span>فوق السوق في 60 جلسة · تفوّق ${S.beat}%</span></div><div class="k"><b class="neg">${S.q05}%</b><span>أسوأ 5% من الحالات</span></div><div class="k"><b class="wn">+${S.allex}%</b><span>تقليد كل المدراء بلا شروط (${num(S.alln)} حالة)</span></div>`;
+ $('insverdict').innerHTML=`<b>الخلاصة:</b> تقليد المدراء وحده لا يكفي. ينجح حين يشترون وسط الخوف: السوق تحت متوسطه والسهم مضروب. حين السوق فوق متوسطه كانت النتيجة ${S.above.ex}% عن السوق. التحفظ: من 2022 ضعفت الميزة (فوق السوق +1.2% فقط)، و43% من الحالات التاريخية بلا أسعار اليوم لأن شركاتها شُطبت، وهذا يرفع الأرقام.`;
+ $('insper').innerHTML='<tr><th>الفترة</th><th>الحالات</th><th>أغلقت بربح</th><th>متوسط الصفقة</th><th>فوق السوق</th><th>تفوّق</th></tr>'+S.per.map(r=>`<tr><td>${r[0]}</td><td class="n">${num(r[1])}</td><td class="n">${r[2]}%</td><td class="n pos">+${r[3]}%</td><td class="n">+${r[4]}%</td><td class="n">${r[5]}%</td></tr>`).join('');
+ $('instests').innerHTML='<li><b>القاعدة:</b> شراء معلن من داخل الشركة بـ 50 ألف دولار أو أكثر في آخر 14 يوماً. سعر السهم 5 دولارات أو أكثر، وتداوله اليومي 5 ملايين دولار أو أكثر. الدخول افتتاح الجلسة التالية للإعلان، ويبقى السهم معروضاً 5 جلسات. الخروج إغلاق الجلسة 60.</li><li>فُحص 14 شرطاً في السهم والسوق. حجم الشراء، ومنصب المشتري، وحجم التداول لم تفرّق. حالة السوق وبُعد السهم عن قمته هما اللذان فرّقا، في ما قبل 2018 وما بعدها.</li><li>كل سهم يظهر هنا يُسجَّل في سجل الاقتراحات الحي والمحفظة التجريبية (هدف +15%، خروج بعد 60 جلسة)، فتقيّم الخانة نفسها مع الوقت. تجد نتائجها في «الأدلة والأداء».</li><li>المصدر: openinsider.com، المبني على إعلانات هيئة الأوراق الأمريكية.</li>'}
+function renderTrades(){renderIns();renderTL();renderMJ();renderLP();renderFX();renderBook();renderCT();TL=D.trades||[];$('n-trades').textContent=TL.length||'';const cur=MKT=='us'?'$':'ر.س';
+ const vis=TL.map((t,i)=>[t,i]).filter(([t])=>UNFOLD||!t.fold),folded=TL.filter(t=>t.fold),cl=(TL.find(t=>t.cluster)||{}).cluster||0,shown=vis.slice(0,SHOW);
+ const foldRow=folded.length&&!UNFOLD?`<div class="fold"><span><b>${folded.length} صفقة مشابهة مطويّة</b> · كلها نفس الرهان على ارتداد السوق بعد الهبوط. الثلاث المعروضة تتقاسم مخاطرة صفقة واحدة.</span><button class="btn x" id="unfold">عرضها</button></div>`:'';
+ const stale=BUILT_MS&&Date.now()-BUILT_MS>20*3600e3;
+ $('tl').innerHTML=(stale?`<div class="stale">البيانات قديمة: آخر فحص ${agoT(BUILT_ISO)}. لا تدخل صفقة قبل أن تتحدّث الصفحة.</div>`:'')+(NOPEN>=MAXOPEN?`<div class="stale">لديك ${NOPEN} صفقات مفتوحة في سجلك، وهو الحد الأقصى (${MAXOPEN}). لا صفقات جديدة حتى تُغلق واحدة.</div>`:'')+(TL.length?`<div class="bl"><div class="hd"><div>#</div><div>السهم</div><div class="nv">الدخول</div><div class="nv">الوقف</div><div class="nv">الهدف</div><div class="nv">ربح / خسارة (${cur})</div><div class="nv">الثقة</div><div class="nv">الكمية (${cur})</div></div>${shown.map(([t,i])=>row(t,i)).join('')}</div>${foldRow}`:'<p class="none big">لا شيء اليوم. لا توجد صفقة مكتملة الشروط في هذا السوق.</p>');
+ $('tcount').textContent=TL.length?`${shown.length} معروضة من ${TL.length}`+(NOPEN?` · مفتوح في سجلك ${NOPEN} من ${MAXOPEN}`:''):'';
+ $('more').hidden=vis.length<=SHOW;$('more').textContent=`عرض الكل (${vis.length})`;
+ $('rout').textContent=`كل صفقة تخاطر بـ ${num(Math.round(CAP*RSK/100))} ${cur} كحد أقصى (${RSK}% من ${num(CAP)}). صفقات «الشراء بعد الهبوط» رهان واحد، فتتقاسم هذا المبلغ. الصفقة التي بلا وقف تُحسب كميتها على أسوأ خسارة تاريخية لها.`}
+function render(){
+ D=ALL[MKT];const us=MKT=='us';SHOW=5;OPEN=-1;PBO=-1;
+ $('sub').textContent='السوق الأمريكي · '+D.stocks+' سهماً · آخر تحديث كامل '+DATE+(D.intraday_at?' · آخر فحص ساعي '+D.intraday_at:'');
+ document.querySelectorAll('#mk button').forEach(b=>{b.classList.toggle('on',b.dataset.mk==MKT);b.hidden=!ALL[b.dataset.mk]});
+ document.querySelectorAll('[data-only]').forEach(e=>e.hidden=e.dataset.only!=MKT);
+ renderTrades();renderPB();renderTLstudy();$('n-pb').textContent=(D.pb||[]).length?'('+D.pb.length+')':'';
+ renderTrades();renderPB();
+ {const A=D.audit||[],VN={keep:['باقٍ','pos'],unproven:['حُذف · غير مثبت','wn'],drop:['حُذف · لا ينجح','neg']};$('audt').innerHTML='<tr><th>النوع</th><th>القرار</th><th>الصفقات</th><th>نسبة الفوز</th><th>متوسط الصفقة</th><th>الفرق عن السوق</th><th>ملاحظة</th></tr>'+A.map(r=>`<tr><td>${r[0]}</td><td><span class="pill ${VN[r[1]][1]}">${VN[r[1]][0]}</span></td><td class="n">${num(r[2])}</td><td class="n">${r[3]}%</td><td class="n ${r[4]>0?'pos':'neg'}">${pc(r[4])}</td><td class="n ${r[5]>0?'pos':'neg'}">${pc(r[5])}</td><td>${r[6]}</td></tr>`).join('')}
+ const PF=D.perf||{cats:{},recent:[],total:0,since:''},cats=Object.values(PF.cats),W=cats.reduce((a,c)=>a+c.w,0),L=cats.reduce((a,c)=>a+c.l,0),best=(D.trades||[])[0],PPa=PF.paper?PF.paper.all:null;
+ $('kpis').innerHTML=`<div class="kpi"><i>صفقات مكتملة الشروط</i><b>${(D.trades||[]).length}</b></div><div class="kpi"><i>أفضل صفقة الآن</i><b>${best?tick(best.s):'—'}</b></div><div class="kpi"><i>سجل الاقتراحات الحي (صح / خطأ)</i><b><span class="pos">${W}</span> / <span class="neg">${L}</span></b></div><div class="kpi"><i>المحفظة التجريبية (المغلقة)</i><b class="${PPa&&PPa.total<0?'neg':'pos'}">${PPa&&PPa.closed?pc(PPa.total):'—'}</b></div>`;
+ $('ptat').textContent='الأسعار تتحدّث كل ساعة أثناء الجلسة، والإشارات الجديدة مرة يومياً بعد الإغلاق. أنواع الاقتراحات التي لم تنجح في التدقيق محذوفة (التفاصيل في تبويب الأدلة).';
+ // evidence
+ const MI=D.model;
+ $('fknote').textContent=us?'إشارات الوسط تاريخياً (1,881 إشارة): وصلت +5% قبل الوقف في 60%، و+8% في 49%.':(MI&&MI.base_test_mid!=null?`النمط أضعف في السوق السعودي: إشارات الوسط الحديثة وصلت +5% قبل الوقف في ${MI.base_test_mid}% فقط.`:'');
+ if(MI){$('mtr').textContent=num(MI.n_train);$('mte').textContent=num(MI.n_test);$('mts').textContent=MI.since||'2015';$('mtb').innerHTML=gradeTable(MI,!!MI.test_mid);
+  $('mnote').textContent=(!us&&!MI.retrained?`الإشارات التاريخية السعودية قليلة (${num(MI.total)})، فالنموذج المستخدم هو الأمريكي بعد اختباره على الإشارات السعودية الحديثة أعلاه. `:'')+'الأفضل تجنّب الدرجة C.'}
+ const GS=D.gstats||{},GC=D.gcmp,GB=['2-4%','4-7%','7%+'].filter(b=>GS[b]);
+ $('gcmp').textContent=GC?`الدخول فوراً بعد الفجوة: متوسط صفقة ${pc(GC.now.trade)} ونزول أقصى ${GC.now.dd90}%. الدخول بعد اكتمال الشروط: ${pc(GC.conf.trade)} ونزول أقصى ${GC.conf.dd90}%. الشروط تكتمل في ${GC.conf.trig}% من الفجوات.`:'';
+ $('gtb').innerHTML='<tr><th>حجم الفجوة</th><th>نزول معتاد</th><th>نزول عميق</th><th>نزول أقصى</th><th>العائد بعد 20 جلسة</th><th>أُغلقت الفجوة</th><th>متوسط الصفقة</th></tr>'+GB.map(b=>{const s=GS[b];return `<tr><td>${b} (${num(s.n)})</td><td class="n">${s.dd50}%</td><td class="n">${s.dd75}%</td><td class="n">${s.dd90}%</td><td class="n">${pc(s.r20)} (${s.pos}% موجب)</td><td class="n">${s.fill}%</td><td class="n pos">${pc(s.trade)}</td></tr>`}).join('');
+ const PSt=D.pstats||{},PA=D.pall||{};
+ $('ptb').innerHTML='<tr><th>الفريم · النمط</th><th>وصل الهدف</th><th>ضرب الوقف</th><th>ربح الهدف / خسارة الوقف</th><th>محصّلة الصفقة</th></tr>'+Object.keys(TFN).map(tf=>Object.keys(PNM).filter(k=>(PSt[tf]||{})[k]).map(k=>{const v=PSt[tf][k];return `<tr><td>${TFN[tf]} · ${PNM[k]} (${num(v.n)})</td><td class="n">${v.far}%</td><td class="n">${v.stopd}%</td><td class="n">+${v.rew}% / −${v.risk}%</td><td class="n pos">${pc(v.exp)}</td></tr>`}).join('')+(PA[tf]?`<tr><td>${TFN[tf]} · كل الأنماط الأحد عشر (${num(PA[tf].n)})</td><td class="n">${PA[tf].far}%</td><td class="n">${PA[tf].stopd}%</td><td class="n">—</td><td class="n">${pc(PA[tf].exp)}</td></tr>`:'')).join('');
+ const CT=D.ct||{st:{},cand:[],n:0};$('ctn').textContent=num(CT.n);
+ $('cts').innerHTML=Object.keys(CL).filter(k=>CT.st[k]).sort((a,b)=>'win none lose'.indexOf(CT.st[a].vd)-'win none lose'.indexOf(CT.st[b].vd)).map(k=>{const s=CT.st[k],L=CL[k],v=VD[s.vd];return `<div class="fi"><b>${L[0]}</b> <span class="pill ${v[1]}">${v[0]}</span><div class="fg"><span style="font-family:var(--f)"><i>المتداولون</i>${L[1]}</span><span><i>عدد الحالات</i>${num(s.n)}</span><span><i>متوسط العائد بعد 60 يوماً</i>${sg(s.raw60)}</span><span><i>الفرق عن بقية السوق</i>${sg(s.ex60)}</span><span><i>النصف الأول / الثاني</i>${sg(s.h1)} / ${sg(s.h2)}</span></div></div>`}).join('');
+ const CM=D.cmodel;if(CM&&us){$('cmtr').textContent=num(CM.n_train);$('cmte').textContent=num(CM.n_test);$('cmts').textContent=CM.since||'2015';$('cmtb').innerHTML=gradeTable(CM,false)}
+ // deep dip and all-schools studies
+ const DS=D.dstats,DC=D.dcmp||[];
+ const SN={hi52:'اختراق قمة 52 أسبوعاً بحجم عالٍ',trend:'اختراق داخل اتجاه صاعد قوي (مينرفيني)',turtle20:'اختراق أعلى 20 يوماً (السلاحف)',turtle55:'اختراق أعلى 55 يوماً (السلاحف)',golden:'التقاطع الذهبي (50 فوق 200)',ma2050:'تقاطع متوسط 20 فوق 50',macd:'تقاطع MACD في اتجاه صاعد',bbup:'اختراق بولنجر العلوي',ma50pb:'ارتداد من متوسط 50 في اتجاه صاعد',rsi2:'RSI(2) تحت 10 فوق متوسط 200',rsi30:'RSI تحت 30',bbdn:'إغلاق تحت بولنجر السفلي',deep:'هبوط عميق 25%+ في 20 جلسة'};
+ if(DS){
+  $('dkp').innerHTML=`<div class="k"><b class="sup">${DS.win}%</b><span>من الصفقات وصلت +10% (${num(DS.n)} صفقة منذ ${DS.since})</span></div><div class="k"><b class="sup">${pc(DS.avg)}</b><span>متوسط الصفقة بعد التكلفة، شاملاً الخاسرة</span></div><div class="k"><b>${DS.days}</b><span>جلسات حتى الهدف في الصفقة الرابحة (الوسيط)</span></div><div class="k"><b class="res">${DS.al}%</b><span>متوسط الصفقة الخاسرة</span></div>`;
+  $('dcmp').innerHTML='<tr><th>الاستراتيجية</th><th>نسبة الصح</th><th>متوسط الصفقة</th><th>الفرق عن السوق</th></tr>'+DC.slice().sort((a,b)=>b[7]-a[7]).map(r=>`<tr${r[0]=='deep'?' style="background:#76b90018"':''}><td style="white-space:normal;text-align:right">${r[0]=='deep'?'<b class="sup">'+SN[r[0]]+'</b>':SN[r[0]]||r[0]}<br><span class="note">${r[1]=='w'?'مع المتداولين':'عكس المتداولين'} · ${num(r[2])} صفقة</span></td><td class="n">${r[3]}%</td><td class="n">${pc(r[4])}</td><td class="n ${r[7]>0.3?'sup':r[7]<-0.3?'res':''}">${pc(r[7])}</td></tr>`).join('');
+  $('dper').innerHTML='<tr><th>الفترة</th><th>الصفقات</th><th>نسبة الصح</th><th>متوسط الصفقة</th></tr>'+DS.per.map(([t,v])=>`<tr><td>${t}</td><td class="n">${num(v.n)}</td><td class="n">${v.win}%</td><td class="n">${pc(v.avg)}</td></tr>`).join('')+`<tr><td>السهم فوق متوسط 200 يوم</td><td class="n">${num(DS.up.n)}</td><td class="n">${DS.up.win}%</td><td class="n">${pc(DS.up.avg)}</td></tr><tr><td>السهم تحت متوسط 200 يوم</td><td class="n">${num(DS.dn.n)}</td><td class="n">${DS.dn.win}%</td><td class="n">${pc(DS.dn.avg)}</td></tr><tr><td>نفس القاعدة مع وقف −15%</td><td class="n">${num(DS.n)}</td><td class="n">${DS.stop15.win}%</td><td class="n">${pc(DS.stop15.avg)}</td></tr>`;
+  $('drisk').innerHTML=[`<b>الخسارة عند الفشل كبيرة.</b> ${100-DS.win}% من الصفقات لا تصل الهدف، ومتوسط خسارتها ${DS.al}%. أسوأ 5% من الصفقات خسرت ${DS.worst}% أو أكثر.`,
+   `<b>النزول بعد الدخول طبيعي.</b> نصف الصفقات نزلت ${DS.dd50}% أو أكثر عن سعر الدخول قبل الخروج، وربعها ${DS.dd75}%، وعُشرها ${DS.dd90}%.`,
+   `<b>الأفضلية عن السوق صغيرة:</b> ${pc(DS.ex)} للصفقة فوق الاحتفاظ بالسوق للمدة نفسها. الميزة في نسبة الصح العالية وقصر المدة، لا في حجم الربح.`,
+   'الإشارات تتجمّع وقت هبوط السوق كله، فتظهر عشرات الأسهم معاً ثم تمرّ أسابيع بلا إشارة.',
+   'الأسهم المفحوصة هي المدرجة اليوم فقط. الشركات التي أفلست أو شُطبت بعد هبوطها ليست في البيانات، فالنتيجة الحقيقية أضعف من المعروضة.',
+   us?'':'بيانات السوق السعودي تبدأ من 2011 وعدد الصفقات أقل، فالثقة فيها أقل من الأمريكية.',
+   'الأداة تسجّل كل اقتراح من هذا النوع وتحاسب نفسها عليه في تاب «أداء الأداة»، وتوقفه تلقائياً إذا فشل في الواقع.'].filter(Boolean).map(t=>`<li>${t}</li>`).join('')}
+ const SS=D.sstats;
+ const SCN={trend:'الاتجاه',market:'السوق العام',relstr:'القوة النسبية',fib:'فيبوناتشي',rsi:'RSI',boll:'بولنجر',sweep:'الأموال الذكية',support:'الدعم',macd:'MACD',candle:'الشموع',volume:'الحجم',ichimoku:'إيشيموكو'};
+ if(SS){
+  $('skp').innerHTML=`<div class="k"><b class="${SS.on?'sup':'res'}">${SS.win}%</b><span>من الصفقات وصلت +8% (${num(SS.n)} صفقة منذ ${SS.since})</span></div><div class="k"><b class="${SS.avg>0?'sup':'res'}">${pc(SS.avg)}</b><span>متوسط الصفقة بعد التكلفة، شاملاً الخاسرة</span></div><div class="k"><b>${SS.days}</b><span>جلسة حتى الهدف في الصفقة الرابحة (الوسيط)</span></div><div class="k"><b class="res">${SS.al}%</b><span>متوسط الصفقة الخاسرة</span></div>`;
+  $('scnt').innerHTML='<tr><th>عدد المدارس الموافقة</th><th>العائد بعد 20 جلسة</th><th>نسبة الصعود</th></tr>'+SS.count.map(r=>`<tr><td>${r[0]}${r[0]==10?' أو أكثر':''}</td><td class="n">${pc(r[1])}</td><td class="n">${r[2]}%</td></tr>`).join('')+`<tr><td>أي يوم عشوائي</td><td class="n">${pc(SS.base[0])}</td><td class="n">${SS.base[1]}%</td></tr>`;
+  $('scn').textContent=us?'العائد شبه ثابت مهما زاد عدد المدارس، ويساوي عائد أي يوم عشوائي. الذي يصنع الفرق هو أي المدارس اجتمعت، لا كم مدرسة.':'في السوق السعودي اتفاق مدارس أكثر أعطى نتيجة أسوأ: 9 مدارس أو أكثر انتهت بخسارة في المتوسط.';
+  $('sper').innerHTML='<tr><th>الفترة</th><th>الصفقات</th><th>نسبة الصح</th><th>متوسط الصفقة</th></tr>'+SS.per.map(([t,v])=>`<tr><td>${t}</td><td class="n">${num(v.n)}</td><td class="n">${v.win}%</td><td class="n">${pc(v.avg)}</td></tr>`).join('')+SS.sc.map(([t,v])=>`<tr><td>وافقت ${t}${t=='10'?' أو أكثر':''} من 12</td><td class="n">${num(v.n)}</td><td class="n">${v.win}%</td><td class="n">${pc(v.avg)}</td></tr>`).join('')+`<tr><td>نفس القاعدة مع وقف −8%</td><td class="n">${num(SS.n)}</td><td class="n">${SS.stop8.win}%</td><td class="n">${pc(SS.stop8.avg)}</td></tr>`;
+  $('srisk').innerHTML=[us?`<b>الأفضلية صغيرة.</b> متوسط الصفقة ${pc(SS.avg)}، منها ${pc(SS.ex)} فقط فوق ما يعطيه الاحتفاظ بالسوق للمدة نفسها. استراتيجية «الهبوط العميق» في تاب «عكس السوق» أقوى منها (83% و +4.1%).`:`<b>لا أفضلية هنا.</b> متوسط الصفقة ${pc(SS.avg)} ونسبة الصح ${SS.win}% فقط، وآخر فترة أسوأ من التي قبلها.`,
+   `<b>ميزتها أن خسارتها أصغر:</b> متوسط الصفقة الخاسرة ${SS.al}%، وأسوأ 5% من الصفقات خسرت ${SS.worst}% أو أكثر.`,
+   `نصف الصفقات نزلت ${SS.dd50}% أو أكثر عن سعر الدخول قبل الخروج، وربعها ${SS.dd75}%، وعُشرها ${SS.dd90}%.`,
+   'التركيبة اختيرت على النصف الأول من التاريخ ثم اختُبرت على النصف الثاني، لكنها تبقى واحدة من آلاف التركيبات الممكنة، فجزء من نتيجتها قد يكون حظاً.',
+   'فلترا السوق العام والقوة النسبية يُحسبان هنا من المؤشر، وفي الدراسة من متوسط كل الأسهم، فقد تختلف الإشارات الحية قليلاً عن الاختبار.',
+   'الأسهم المفحوصة هي المدرجة اليوم فقط، فالنتيجة الحقيقية أضعف من المعروضة.',
+   us?'الأداة تسجّل كل اقتراح من هذا النوع وتحاسب نفسها عليه في تاب «أداء الأداة».':''].filter(Boolean).map(t=>`<li>${t}</li>`).join('')}
+ // performance
+ $('pfs').textContent=PF.since;$('pft').textContent=PF.total;
+ $('pfc').innerHTML='<div class="tb"><table><tr><th>النوع</th><th>اقتراحات</th><th>مفتوحة</th><th>صح / خطأ</th><th>النسبة الفعلية</th><th>المتوقع</th><th>المعدّل</th><th>الحالة</th></tr>'+Object.keys(PF.cats).filter(k=>us||!k.startsWith('ct|')||PF.cats[k].n>0).filter(k=>us||k!='fake4').map(k=>{const c=PF.cats[k];return `<tr><td>${catName(k)}</td><td class="n">${c.n}</td><td class="n">${c.open}</td><td class="n">${c.w} / ${c.l}</td><td class="n">${c.rate==null?'—':c.rate+'%'}</td><td class="n">${c.prior}%</td><td class="n">${c.adj}%</td><td><span class="pill ${c.on?'pos':'neg'}">${c.on?'فعّال':'موقوف'}</span></td></tr>`}).join('')+'</table></div>';
+ const LB=PF.labs||{},rule=(r,k)=>[r.T?`هدف +${Math.round(r.T*100)}%`:'بدون هدف',r.S=='wick'?'وقف: إغلاق تحت الذيل':r.S?`وقف −${Math.round(r.S*100)}%`:'بدون وقف',({all:'كل الدرجات',AB:'درجات A و B',A:'درجة A فقط'})[r.f],k=='ct'?'60 يوم تداول':'13 أسبوعاً'].join(' · ');
+ $('lbn').textContent=num(Object.values(LB).reduce((a,v)=>a+(v?v.sims:0),0));
+ $('lbc').innerHTML=[['fake','الكسر الكاذب الأسبوعي (وسط النطاق)'],['ct','شراء الأسهم الهابطة (هبوط حاد، قاع 52 أسبوعاً)']].map(([k,n])=>{const v=LB[k];if(!v)return `<div class="fi"><b>${n}</b><p class="none">الإشارات التاريخية في هذا السوق أقل من أن تكفي لاختبار موثوق.</p></div>`;
+  if(v.port){const pr=(t,r,cls)=>`<div style="margin-top:8px"><b class="${cls}">${t}</b> <span class="note">${r.N} مراكز · ${({all:'كل الدرجات',AB:'درجات A و B',A:'درجة A فقط'})[r.f]} · ${r.S?`وقف −${Math.round(r.S*100)}%`:'بدون وقف'} · خروج بعد 60 يوماً</span><div class="fg"><span><i>العائد السنوي ${v.start.slice(0,4)}–${v.since.slice(0,4)}</i>${pc(r.tr.cagr)}</span><span><i>أقصى هبوط · صفقات</i>${r.tr.maxdd}% · ${r.tr.n}</span><span><i>العائد السنوي منذ ${v.since.slice(0,4)} (لم ترها)</i>${pc(r.va.cagr)}</span><span><i>أقصى هبوط · صفقات</i>${r.va.maxdd}% · ${r.va.n}</span></div></div>`;
+   return `<div class="fi"><b>${n}</b> <span class="note">محفظة بمراكز محدودة · ${num(v.signals)} إشارة تاريخية</span>${v.valid_ok?pr('القاعدة الفائزة',v.champ,'pos'):`<p class="none neg" style="margin-top:8px">أفضل قاعدة قديمة خسرت على السنوات الأخيرة في هذا السوق:</p>`+pr('أفضل قاعدة قديمة',v.champ,'neg')}${pr('القاعدة الأساسية',v.base,'')}${v.bench?`<div style="margin-top:8px"><b>المقارنة العادلة</b> <span class="note">شراء نفس الأسهم بالتساوي والاحتفاظ بها منذ ${v.since.slice(0,4)}</span><div class="fg"><span><i>العائد السنوي</i>${pc(v.bench.cagr)}</span><span><i>أقصى هبوط</i>${v.bench.maxdd}%</span></div></div>`:''}</div>`}
+  const rw=(t,r,cls)=>`<div style="margin-top:8px"><b class="${cls}">${t}</b> <span class="note">${rule(r,k)}</span><div class="fg"><span><i>متوسط الصفقة (بيانات قديمة)</i>${pc(r.tr.avg)}</span><span><i>صح · صفقات</i>${r.tr.win}% · ${num(r.tr.n)}</span><span><i>متوسط الصفقة (لم ترها)</i>${pc(r.va.avg)}</span><span><i>صح · صفقات</i>${r.va.win}% · ${num(r.va.n)}</span></div></div>`;
+  return `<div class="fi"><b>${n}</b> <span class="note">${num(v.signals)} إشارة تاريخية · الاختبار منذ ${v.since}</span>${v.valid_ok?rw('القاعدة الفائزة',v.champ,'pos'):rw('أفضل قاعدة قديمة (خسرت حديثاً)',v.champ,'neg')}${rw('القاعدة الأساسية',v.base,'')}</div>`}).join('');
+ const PP=PF.paper;if(PP){const a=PP.all,c=PP.champ;$('lbp').innerHTML=`<div class="kpi"><i>صفقات تجريبية</i><b>${a.n}</b></div><div class="kpi"><i>بانتظار الدخول / مفتوحة / مغلقة</i><b>${a.pending} / ${a.open} / ${a.closed}</b></div><div class="kpi"><i>مجموع المغلقة · نسبة الصح</i><b class="${(a.total||0)>=0?'pos':'neg'}">${pc(a.total)} · ${a.win==null?'—':a.win+'%'}</b></div><div class="kpi"><i>المطابقة للقاعدة الفائزة (${c.n})</i><b>${pc(c.closed?c.total:null)}</b></div>`;
+  $('lbr').innerHTML=PP.recent.length?PP.recent.map(e=>`<div class="fi">${sym(e.s)} <span class="pill ${e.ret>0?'pos':'neg'}">${pc(e.ret)}</span> <span class="note">دخول ${e.entry} · خروج ${e.exit}</span></div>`).join(''):'<p class="none">لم تُغلق أي صفقة تجريبية بعد.</p>'}
+ $('pfm').innerHTML=[['نموذج الكسر الكاذب الأسبوعي',D.model],['نموذج شراء الأسهم الهابطة',D.cmodel]].filter(x=>x[1]&&x[1].auc_old!=null).map(([n,m])=>`<div class="fi"><b>${n}</b> <span class="pill ${m.retrained?'pos':'wn'}">${m.retrained?'نسخة مُعاد تدريبها':us?'النسخة الأصلية ما زالت الأفضل':'النموذج الأمريكي ما زال الأفضل هنا'}</span><div class="fg"><span><i>إشارات تاريخية</i>${num(m.total)}</span><span><i>الاختبار منذ</i>${m.since}</span><span><i>قدرة تمييز الجديدة</i>${m.auc_new??'بيانات غير كافية'}</span><span><i>قدرة تمييز السابقة</i>${m.auc_old}</span></div></div>`).join('')||'<p class="none">البيانات في هذا السوق غير كافية لتقييم النماذج.</p>';
+ $('pfr').innerHTML=PF.recent.length?PF.recent.map(e=>`<div class="fi">${sym(e.s)} <span class="pill ${e.status=='win'?'pos':'neg'}">${e.status=='win'?'صح':'خطأ'}</span> <span class="note">${KIND[e.kind]||''} · إشارة ${e.d} · حُسمت ${e.res}</span></div>`).join(''):'<p class="none">لم يُحسم أي اقتراح بعد.</p>';
+}
+render();
+const cap=$('cap'),rsk=$('rsk');cap.value=CAP;rsk.value=RSK;
+[cap,rsk].forEach(el=>el.oninput=()=>{const c=parseFloat(String(cap.value).replace(/,/g,'')),r=parseFloat(rsk.value);if(c>0)CAP=c;if(r>0&&r<=100)RSK=r;try{localStorage.setItem('rr-cap',CAP);localStorage.setItem('rr-rsk',RSK)}catch(e){}renderTrades()});
+document.querySelectorAll('#mk button').forEach(b=>b.onclick=()=>{MKT=b.dataset.mk;try{localStorage.setItem('rr-mkt',MKT)}catch(e){}render()});
+$('more').onclick=()=>{SHOW=999;renderTrades()};$('tlmore').onclick=()=>{TLSHOW=999;renderTL()};$('insmore').onclick=()=>{INSHOW=999;renderIns()};$('mjmore').onclick=()=>{MJSHOW=999;renderMJ()};$('lpmore').onclick=()=>{LPSHOW=999;renderLP()};$('cpc').value=INTG;['cpx','cpc'].forEach(i=>$(i).oninput=calc);calc();
+function go(n){if(!document.querySelector(`[data-tab="${n}"]`))n='ct';$('riskbar').hidden=n=='ev'||n=='journal'||n=='ideas';document.querySelectorAll('.tab').forEach(e=>e.hidden=e.dataset.tab!=n);document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.go==n||(b.dataset.go=='ideas'&&!['ct','journal'].includes(n))))}
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.open;go(b.dataset.open);window.scrollTo(0,0)});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.go;go(b.dataset.go);window.scrollTo(0,0)});
+addEventListener('hashchange',()=>go(location.hash.slice(1)));go(location.hash.slice(1)||'ct');
+const BUILT=ALL.built||'';const ago=t=>{const m=Math.round((Date.now()-new Date(t))/60000);return m<60?`قبل ${m} دقيقة`:m<2880?`قبل ${Math.round(m/60)} ساعة`:`قبل ${Math.round(m/1440)} يوم`};
+function rfNote(req){$('rfn').textContent=(BUILT?'آخر فحص للسوق '+ago(BUILT)+'. ':'')+(req&&req>BUILT?'طلب الفحص الكامل مسجَّل وسيُنفَّذ في التشغيل القادم.':'')}
+rfNote();
+$('rf').onclick=async()=>{const b=$('rf');b.disabled=true;$('rfn').textContent='جاري التحديث…';
+ try{if(DB)await DB.doc('requests/refresh').set({at:new Date().toISOString(),built:BUILT})}catch(e){}
+ location.reload()};
+// --- trade journal (shared database)
+const esc=v=>String(v??'').replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');let DB=null;TR=[];const jl=$('jl'),jst=$('jst');
+function jrender(){
+ if(!DB){jl.innerHTML='<p class="none">السجل غير متاح هنا. افتح الصفحة وأنت مسجّل الدخول في claude.ai.</p>';jst.innerHTML='';return}
+ const done=TR.filter(x=>x.status!='open'),w=done.filter(x=>x.status=='win').length;
+ jst.innerHTML=`<div class="kpi"><i>صفقات مسجّلة</i><b>${TR.length}</b></div><div class="kpi"><i>نسبة الفوز (${w} من ${done.length})</i><b class="pos">${done.length?Math.round(100*w/done.length)+'%':'—'}</b></div><div class="kpi"><i>مفتوحة</i><b>${TR.length-done.length}</b></div>`;
+ if(!TR.length){jl.innerHTML='<p class="none">لا توجد صفقات بعد.</p>';return}
+ const lab={open:'مفتوحة',win:'فوز',loss:'خسارة'};
+ jl.innerHTML=TR.slice().sort((a,b)=>(b.opened||'').localeCompare(a.opened||'')).map(x=>`<div class="jr"><div><b class="sym">${esc(tick(x.s||''))}</b> <span class="note">${KIND[x.kind]||({zone:'منطقة ارتداد'})[x.kind]||''} · ${(x.opened||'').slice(0,10)}</span> <b class="st-${x.status}">${lab[x.status]}</b></div>
+ <div class="tg"><span><i>الدخول</i> ${esc(x.entry)}</span>${x.status=='open'?(m=>m?`<span><i>الآن</i> ${m.cur} (${sg(m.chg)})</span><span><i>جلسات</i> ${m.days}</span><span class="${m.flag=='طبيعي'?'':'st-loss'}"><i>المتابعة ${m.at}</i> ${esc(m.flag)}</span>`:'')((D.mine||{})[x.s]):''}${x.stop?`<span><i>الوقف</i> ${esc(x.stop)}</span>`:''}${x.level?`<span><i>الهدف</i> ${esc(x.level)}</span>`:''}</div>
+ <div class="acts">${x.status=='open'?`<button class="btn w" data-res="${esc(x.id)}|win">فزت</button><button class="btn l" data-res="${esc(x.id)}|loss">خسرت</button>`:`<button class="btn x" data-res="${esc(x.id)}|open">إعادة فتح</button>`}<button class="btn x" data-del="${esc(x.id)}">حذف</button></div></div>`).join('')}
+function showNext(sym){const el=$('jnext');if(!el)return;const fr=c=>c.ok&&c.s!=sym&&!TR.some(x=>x.status=='open'&&x.s==c.s),d=DCL.find(fr),c=d?{...d,dc:1}:CTL.find(fr);
+ el.innerHTML=`<p class="verdict" style="margin:10px 0">${c?`<b>السهم التالي${sym?' بدل '+esc(sym):''}:</b> <b class="sym">${esc(c.s)}</b> (${c.dc?'كسر قاع 20 يوماً':`الدرجة ${c.grade||'—'} · ${c.k=='panic'?'هبوط حاد بحجم عالٍ':'كسر قاع 52 أسبوعاً'}`}) · الآن ${c.cur} · سعر الإشارة ${c.sig} (${sg(c.chg)}) · الهدف ${c.tgt} (+${c.up}%) · الوقف ${c.stop}. ادخل عند الافتتاح ما دام ضمن سعر الدخول. <button class="btn w" data-enter="${c.dc?'dc'+DCL.findIndex(x=>x.s==c.s):'ct'+CTL.indexOf(c)}">دخلت</button>`:'<b>لا يوجد الآن سهم آخر ضمن سعر الدخول.</b> تابع تنبيه الساعتين؛ الأسهم الجديدة تُضاف بعد إغلاق كل يوم.'}</p>`}
+let LAB=[];function renderLab(){if(!$('lab'))return;const b=LAB.find(x=>x.id=='base'),L=LAB.filter(x=>x.id!='base').sort((a,c)=>c.cagr-a.cagr),p=v=>v==null?'—':(v>0?'+':'')+v+'%',VC={'أفضل':'pos','قريبة':'wn','أضعف':'neg'};
+ $('labcount').textContent=L.length?`${L.length} فكرة مختبرة`+(b&&b.at?' · آخر تشغيل '+b.at:''):'';
+ const best=L.filter(x=>x.vd=='أفضل');$('labv').innerHTML=!L.length?'الروبوت لم يختبر شيئاً بعد.':best.length?`<b>وجد ${best.length} فكرة أفضل من القاعدة الحالية:</b> ${best.map(x=>esc(x.name)).join('، ')}. لن تُضاف للأداة قبل أن أراجعها وتوافق.`:'<b>لا فكرة حتى الآن أفضل من القاعدة الحالية.</b> الروبوت مستمر.';
+ const row=(x,cls)=>`<tr${cls?' style="background:var(--panel2)"':''}><td><b>${esc(x.name)}</b>${x.desc?`<div class="note" style="margin:2px 0 0">${esc(x.desc)}</div>`:''}</td><td class="n">${p(x.cagr)}</td><td class="n neg">${x.dd}%</td><td class="n">${p(x.h1)}</td><td class="n">${p(x.h2)}</td><td class="n">${p(x.c0002)}</td><td class="n">${typeof x.win=='number'?x.win+'%':'—'}</td><td class="n">${typeof x.trades=='number'?num(x.trades):'—'}</td><td>${x.vd?`<span class="${VC[x.vd]||''}">${x.vd}</span>`:'المقارنة'}</td></tr>`;
+ $('lab').innerHTML='<tr><th>الفكرة</th><th>العائد السنوي</th><th>أسوأ هبوط</th><th>1996–2011</th><th>2011–2026</th><th>2000–2002</th><th>صفقات رابحة</th><th>صفقات</th><th>الحكم</th></tr>'+(b?row(b,1)+(b.hold?row({name:'شراء أعضاء المؤشر والاحتفاظ',...b.hold,win:'—',trades:'—'},1):''):'')+L.map(x=>row(x)).join('')}
+function alertMsg(m){jl.insertAdjacentHTML('afterbegin',`<p class="none st-loss">${m}</p>`)}
+document.addEventListener('click',async e=>{
+ const r=e.target.closest('.tr');if(r&&r.dataset.tl!=null&&!e.target.closest('button')){const i=+r.dataset.tl;TLO=TLO==i?-1:i;renderTL();return}
+ if(r&&r.dataset.ins!=null&&!e.target.closest('button')){const i=+r.dataset.ins;INO=INO==i?-1:i;renderIns();return}
+ if(r&&r.dataset.pb!=null){const i=+r.dataset.pb;PBO=PBO==i?-1:i;renderPB();return}
+ if(r&&!e.target.closest('button')){const i=+r.dataset.row;OPEN=OPEN==i?-1:i;renderTrades();return}
+ const b=e.target.closest('button');if(b&&b.id=='unfold'){UNFOLD=true;renderTrades();return}
+ if(b&&b.dataset.copy){const tx=ticket(TL[+b.dataset.copy]);try{await navigator.clipboard.writeText(tx);b.textContent='نُسخ ✓'}catch(err){b.textContent=tx}return}
+ if(b&&b.dataset.copytl){const t=TLT[+b.dataset.copytl],z=size(t),tx=`${tick(t.s)} · شراء محدد · لا تدفع أكثر من ${t.lim}${z?' · الكمية '+z.n:''} · الهدف ${t.tgt} · الوقف ${t.stop}`;try{await navigator.clipboard.writeText(tx);b.textContent='نُسخ ✓'}catch(err){b.textContent=tx}return}
+ if(b&&b.dataset.fxtf){FXTF=b.dataset.fxtf;renderFX();return}
+ if(b&&b.dataset.tg){INTG=+b.dataset.tg;try{localStorage.setItem('rr-instg',INTG)}catch(e){}$('cpc').value=INTG;renderIns();return}
+ if(b&&b.dataset.copyins){const t=INT[+b.dataset.copyins],z=size(t),tx=`${t.s} · شراء محدد · لا تدفع أكثر من ${t.lim}${z?' · الكمية '+z.n:''} · الهدف ${t.tgt} · بلا وقف · خروج بعد ${t.left} جلسة`;try{await navigator.clipboard.writeText(tx);b.textContent='نُسخ ✓'}catch(err){b.textContent=tx}return}
+ if(b&&b.dataset.enterins)b.dataset.enter='in'+b.dataset.enterins;
+ if(b&&b.dataset.entertl)b.dataset.enter='tl'+b.dataset.entertl;
+ if(!b||b.id=='rf'||!(b.dataset.enter||b.dataset.res||b.dataset.del))return;
+ if(!DB){b.textContent='السجل يحتاج تسجيل الدخول في claude.ai';return}
+ try{b.disabled=true;
+ if(b.dataset.enter){const t=b.dataset.enter.startsWith('fb')?(c=>({s:c.s,kind:'ct',entry:c.cur,tgt:c.tgt,stop:c.stop}))(FBL[+b.dataset.enter.slice(2)]):b.dataset.enter.startsWith('dc')?(c=>({s:c.s,kind:'ct',entry:c.cur,tgt:c.tgt,stop:c.stop}))(DCL[+b.dataset.enter.slice(2)]):b.dataset.enter.startsWith('ct')?(c=>({s:c.s,kind:'ct',entry:c.cur,tgt:c.tgt,stop:c.stop}))(CTL[+b.dataset.enter.slice(2)]):b.dataset.enter.startsWith('tl')?TLT[+b.dataset.enter.slice(2)]:b.dataset.enter.startsWith('in')?INT[+b.dataset.enter.slice(2)]:TL[+b.dataset.enter];await DB.collection('trades').add({s:t.s,side:'شراء',kind:t.kind,entry:t.entry,level:t.tgt,stop:t.stop,mk:MKT,status:'open',opened:new Date().toISOString()});b.textContent='سُجّلت ✓';if(b.closest('#jnext'))$('jnext').innerHTML=''}
+ else if(b.dataset.res){const[id,st]=b.dataset.res.split('|'),tr=TR.find(x=>x.id==id);await DB.collection('trades').doc(id).update({status:st,closed:st=='open'?null:new Date().toISOString()});if(st!='open')showNext(tr&&tr.s)}
+ else if(b.dataset.del){await DB.collection('trades').doc(b.dataset.del).delete()}
+ }catch(err){alertMsg('لم يُحفظ: '+(err&&err.message||err))}finally{if(!b.dataset.enter)b.disabled=false;else setTimeout(()=>{b.disabled=false;b.textContent='دخلت هذه الصفقة'},2500)}});
+jl.innerHTML='<p class="none">جاري تحميل السجل…</p>';
+(async()=>{const db=window.claude?.use?await window.claude.use('db'):null;DB=db;if(!db){jrender();return}
+ try{const r=await db.doc('requests/refresh').get();if(r.exists)rfNote(r.data().at)}catch(e){}
+ const tm=setTimeout(()=>{if(!TR.length)jl.innerHTML='<p class="none">تعذّر الوصول إلى السجل الآن. حاول لاحقاً.</p>'},10000);
+db.collection('lab').onSnapshot(s=>{LAB=s.docs.map(d=>({id:d.id,...d.data()}));renderLab()},e=>{});
+ db.collection('trades').onSnapshot(s=>{clearTimeout(tm);TR=s.docs.map(d=>({id:d.id,...d.data()}));NOPEN=TR.filter(x=>x.status=='open').length;$('n-journal').textContent=NOPEN||'';jrender();renderTrades()},e=>{clearTimeout(tm);jl.innerHTML='<p class="none">تعذّر تحميل السجل.</p>'})})();
+</script>
