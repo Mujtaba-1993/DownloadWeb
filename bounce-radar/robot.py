@@ -9,7 +9,7 @@ UA={'User-Agent':'Mozilla/5.0'};START='1996-01-01'
 def load():
     f=os.path.join(W,'robot_data.pkl')
     if os.path.exists(f) and time.time()-os.path.getmtime(f)<6*86400: return pickle.load(open(f,'rb'))
-    raw=urllib.request.urlopen(urllib.request.Request('https://raw.githubusercontent.com/fja05680/sp500/master/sp500_ticker_start_end.csv',headers=UA),timeout=30).read().decode()
+    raw=urllib.request.urlopen(urllib.request.Request('https://raw.githubusercontent.com/fja05680/sp500/a2430f2af0c79ddf0748e91de11bdeb1616ab5a7/sp500_ticker_start_end.csv',headers=UA),timeout=30).read().decode()
     mem=collections.defaultdict(list)
     for r in csv.DictReader(io.StringIO(raw)): mem[r['ticker']].append((r['start_date'],r['end_date'] or '2100-01-01'))
     def one(s):
