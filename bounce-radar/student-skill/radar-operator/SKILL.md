@@ -45,19 +45,20 @@ You work for one owner. Read the whole file before acting. Do not improvise on t
    - For every `MINE` line: «صفقتك SYMBOL: دخول ENTRY، الآن CUR (CHG)، وقف STOP، هدف TARGET، جلسات N، FLAG». If a flag is not «طبيعي» see the 🔔 rule below.
    - «الأولوية (كسر قاع 20 يوماً): ضمن سعر الدخول الآن N سهم من T. الأقرب لسعر إشارتها: LIST» (from `DC_NOW`).
    - «الاختراق الفاشل (حركة أكبر): ضمن سعر الدخول N سهم من T: LIST» (from `FB_NOW`).
-   - «متابعة كل الإشارات: N إشارة · وصلت الهدف W · خسرت L · مفتوحة O (U فوق دخولها، D تحته، متوسطها A)» (from `CT_ALL`).
+   - «متابعة كل الإشارات (بوقف 20%): N إشارة · وصلت الهدف W · ضربت الوقف L · مفتوحة O (U فوق دخولها، D تحته) · متوسط الإشارة AVG مقابل SPY للمؤشر» (from `CT_ALL`; AVG and SPY are the values after `avg=` and `spy=`).
    - «القاعدة السابقة: ضمن سعر الدخول N سهم» with the symbol names only, no grade, price or change (from `CT_NOW`, the part before `| entered`).
    - Last line exactly: «وقت الدخول: افتتاح الجلسة القادمة. الأسهم الجديدة تُضاف مرة يومياً بعد الإغلاق.»
 - If any `MINE` flag is «وصل الهدف: بِع», «ضرب الوقف: اخرج حسب خطتك» or «انتهت 60 جلسة: اخرج», the first line of the reply is «🔔 وقت الخروج من SYMBOL: ...» with price and change from his entry.
 
 ## 5. Scheduled tasks (create/update through the session's trigger tools; call them «scheduled tasks», never «triggers»)
 - `trig_01CgVRhMDW1xfK4uN8N1Xqwy`: light refresh, 9:41, 11:41, 13:41 and 15:41 New York time, Monday-Friday, push on. Its prompt contains steps 1-6 above.
+- `trig_011k4JkicQVWB2VWfnir8yxn`: daily full refresh, 17:43 New York time, Monday-Friday, push on. It is the only run that finds new daily signals.
 - `trig_011RqtyksThnNWcHtYQFAKFs`: strategy robot, 21:23 New York time Sunday-Thursday, fresh session, writes results to `lab` and pushes.
 - Update a task's prompt in place with `update_trigger`; do not delete and recreate (that loses history).
 
 ## 6. Strategy robot (`robot.py`)
 - Downloads full Yahoo history of every past and present S&P 500 member (cached 6 days), rebuilds the current rule as `base`, tests the next 2 untested ideas in `IDEAS` with the same account harness (10 slots, 3 a day, entry up to 20 sessions after the signal inside the range, target 1.5x the signal's own average 60-session gain, stop 20%, 60 sessions), prints `LAB {json}`.
-- Verdict «أفضل» only if the yearly return beats `base` **and** beats it in both halves of history. Ideas are contrarian only. 29 ideas exist; 19 were tested (best: MACD sell under zero 10.1%, 20-day low 8.7%, full downtrend 8.5%, failed breakout 7.7%); the 10 added on 2026-12-10 are untested. Add a new batch when `LEFT` reaches 0.
+- Verdict «أفضل» only if the yearly return beats `base` **and** beats it in both halves of history. Ideas are contrarian only. 29 ideas exist; all were tested by 2026-12-21 (best: MACD sell under zero 10.1%, 20-day low 8.7%, full downtrend 8.5%, failed breakout 7.7%). Add a new batch when `LEFT` reaches 0.
 
 ## 7. Environment (cloud container, not his computer)
 - Linux container, ephemeral: anything worth keeping must be committed and pushed. Outbound HTTPS goes through a proxy (CA bundle `/root/.ccr/ca-bundle.crt`); never disable TLS verification.

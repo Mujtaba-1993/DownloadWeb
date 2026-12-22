@@ -1405,6 +1405,8 @@ def run_market(mid,base):
             rec[k]=dict(n=len(E),w=sum(e['status']=='win' for e in E),l=sum(e['status']=='loss' for e in E),open=sum(e['status']=='open' for e in E),avg=round(sum(e['pt']['ret'] for e in op)/len(op),1) if op else None,under=sum(1 for e in op if e['pt']['ret']<0),since=min([e['first'] for e in E],default=None))
         M['ctrec']=rec;M['ctx']=CT_X;M['ctacct']=CT_ACCT
         M['ctall']=[dict(s=e['s'],k=e['cat'].split('|')[1],x=e['cat'].endswith('|x'),d=e['d'],g=e.get('grade'),tgt=e.get('tgt'),entry=(e.get('pt') or {}).get('entry'),ret=(e.get('pt') or {}).get('ret'),st=e['status'],ex=(e.get('pt') or {}).get('exit')) for e in sorted(lg,key=lambda e:e['d'],reverse=True)]
+        fo=ct_follow(lg)
+        if fo: M['ctall'],M['cts'],M['ctrec']=fo
     except Exception as e: print(P+'CTREC_ERROR',str(e)[:120])
     M['dc']=dict(list=dcs,stats=DC_STATS);print(P+'DONCH',len(dcs),'stocks')
     fbs.sort(key=lambda x:(not(-8<x['chg'] and x['cur']<=x['sig']*1.02),abs(x['chg'])));M['fb']=dict(list=fbs,stats=FB_STATS);print(P+'FAILB',len(fbs),'stocks')
@@ -1496,8 +1498,52 @@ DATAF=os.path.join(H,'data.txt')   # last full result, so the light intraday ref
 def render(D,out):
     tp=os.path.join(H,'template.html')
     if not os.path.exists(tp): tp=os.path.join(H,'template.txt')  # name used by the copy stored with the artifact
+    if D.get('us'): D['us']['sec']=SECTORS;D['us']['secx']=SECTORS_X
     json.dump(D,open(DATAF,'w',encoding='utf8'),ensure_ascii=False)
     open(out,'w',encoding='utf8').write(open(tp,encoding='utf8').read().replace('__DATA__',json.dumps(D,ensure_ascii=False)).replace('__DATE__',D.get('date') or d.date.today().isoformat()))
+# Sector of each stock (added 2026-12-22, owner approved): the page warns when three open trades share one sector.
+# SECTORS: S&P 500 names by GICS sector (Wikipedia list). SECTORS_X: names outside the index by Nasdaq's own sector, which
+# disagrees with GICS for about a quarter of the names, so the page marks them with "≈".
+SECTORS={"صحة": "A ABBV ABT ALGN AMGN BAX BDX BIIB BMY BSX CAH CI CNC COO COR CRL CVS DGX DHR DVA DXCM ELV EW GEHC GILD HCA HSIC HUM IDXX ILMN INCY IQV ISRG JNJ LH LLY MCK MDT MRK MRNA MTD PFE PODD REGN RMD RVTY SOLV STE SYK TECH TMO UHS UNH VEEV VRTX VTRS WAT WST ZBH ZTS", "تقنية": "AAPL ACN ADBE ADI ADSK AKAM AMAT AMD ANET APH AVGO CDNS CDW CIEN COHR CRM CRWD CSCO CTSH DDOG DELL FFIV FICO FLEX FSLR FTNT GDDY GEN GLW HPE HPQ IBM INTC INTU IT JBL KEYS KLAC LITE LRCX MCHP MPWR MRVL MSFT MSI MU NOW NTAP NVDA NXPI OKTA ON ORCL P PANW PLTR PTC Q QCOM ROP SMCI SNDK SNPS STX SWKS TDY TEL TER TRMB TWLO TXN TYL VRSN WDAY WDC ZBRA", "استهلاك كمالي": "ABNB AMZN APTV AZO BBY BKNG CCL CMG CVNA DASH DECK DHI DPZ DRI EBAY EXPE F GM GPC GRMN HAS HD HLT LEN LOW LULU LVS MAR MCD MGM NCLH NKE NVR ORLY PHM RCL RL ROST SBUX SN TJX TPR TSCO TSLA ULTA WSM WYNN YUM", "مالي": "ACGL AFL AIG AIZ AJG ALL AMP AON APO ARES AXP BAC BEN BLK BNY BRK-B BRK.B BRO BX C CB CBOE CFG CINF CME COF COIN CPAY EG ERIE FDS FIS FISV FITB GL GPN GS HBAN HIG HOOD IBKR ICE IVZ JKHY JPM KEY KKR L MA MCO MET MRSH MS MSCI MTB NDAQ NTRS PFG PGR PNC PRU PYPL RF RJF RKT SCHW SPGI STT SYF TFC TROW TRV USB V WFC WRB WTW XYZ", "استهلاك أساسي": "ADM BF-B BF.B BG CASY CHD CL CLX COST DG DLTR EL GIS HRL HSY KDP KHC KMB KO KR MDLZ MKC MNST MO PEP PG PM SJM STZ SYY TGT TSN VYLR WMT", "صناعة": "ADP ALLE AME AOS AXON BA BE BR CARR CAT CHRW CMI CPRT CSX CTAS DAL DD DE DOV EFX EME EMR ETN EXPD FAST FDX FDXF FERG FIX FTV GD GE GEV GNRC GWW HII HON HONA HUBB HWM IEX IR ITW J JBHT JCI LDOS LHX LII LMT LUV MAS MMM NDSN NOC NSC ODFL OTIS PAYX PCAR PH PNR PWR ROK ROL RSG RTX SNA SWK TDG TT TXT UAL UBER UNP UPS URI VLTO VRSK VRT WAB WM XYL", "كهرباء ومرافق": "AEE AEP AES ATO AWK CEG CMS CNP D DTE DUK ED EIX ES ETR EVRG EXC FE LNT NEE NI NRG PCG PEG PNW PPL SO SRE VST WEC XEL", "مواد": "ALB AMCR APD AVY BALL CF CRH DOW ECL FCX IFF IP LIN LYB MLM MOS NEM NUE PKG PPG SHW STLD SW VMC", "عقار": "AMT ARE BXP CBRE CCI CPT CSGP DLR DOC EQIX ESS EXR FRT HST INVH IRM KIM MAA O PLD PSA REG SBAC SPG UDR VICI VMRK VTR WELL WY", "طاقة": "APA BKR COP CVX DVN EOG EQT EXE FANG HAL KMI MPC OKE OXY PSX SLB TPL TRGP VLO WMB XOM", "اتصالات وإعلام": "APP CHTR CMCSA DIS ECHO FOX FOXA GOOG GOOGL LYV META NFLX NWS NWSA OMC RDDT SKYD T TKO TMUS TTWO VZ"}
+SECTORS_X={"صناعة": "AA AAON AEHR AGCO AIR ALG ANDE ARCB ATI ATR ATRO AVAV AVNT AVTR AWI AZZ BC BCO BCPC BDC BIO BMI BRKR BWXT CBT CC CCK CE CENX CGNX CLH CMC CNH COHU CP CR CRS CSL CSTM CSW CXT DCI DCO DRS DXPE DY EMN ENTG ESAB ESI EXP FLR FLS FSS FTAI FUL GFF GGG GOLD GTES GVA HAYW HEI HL HRI HUBG HXL IESC ITRI ITT JHX KALU KBR KMT KNX KTB KTOS KWR LECO LEU LSTR MDU MIDD MIR MKSI MLI MSM MTRN MTZ MWA MYRG NEU NPO NVT NXST OC OLN OSK OUST PLPC PRIM PRM PSIX PVH RBC REZI RGLD RIVN ROAD ROG RRX RS SAIA SEB SLGN SMG SNDR SPXC SSRM ST STRL SXI SXT SYM TEX THO TKR TM TRN TXG VFC VMI VNT VVV WDFC WERN WLK WSC WTS ZWS", "استهلاك كمالي": "AAL AAP ABG ABM ACM AEO AER AGX AIT ALGT ALK ALSN ALV AMN AMSC AN ANF APG ARMK ASH ASO ASTS ATMU AXTA AYI BABA BAH BBWI BCC BFAM BH BJ BJRI BKE BLBD BLDR BOOT BROS BURL BWA BYD CAKE CALX CAR CAVA CBRL CHDN CHEF CHH CHWY CNK CNM COLM CPNG CPRI CRAI CRI CROX CVCO CZR DAN DKNG DKS DLO DNOW DORM EAT EFOR ELF ETSY EXLS EXPO EZPW FCFS FCN FELE FIGS FIVE FLYW FND FOUR FTDR FTI FUN G GAP GATX GCT GEO GME GNTX GOLF GPI GPK GSAT GTX GXO H HGV HNI HOG HQY HRB HURN HWKN IBP IMAX INSW IRDM KBH KEX KFY KMX KSS LAD LCII LEA LION LKQ LLYVK LPG LTH LYFT M MAN MAT MATX MELI MHK MHO MMS MOD MSGE MTH MTN MUSA NOV NSIT NSP NUTX NYT OLLI ONON OPLN PAG PATK PAY PENN PFGC PHIN PII PK PLNT POOL PRKS PSMT PZZA QSR R RBA REAL RELY REYN RH RHI RPM RRR RSI RVLV RXO SBH SBLK SCI SE SEI SG SGI SHAK SHOO SIG SIRI SITE SKY SKYW SON SPHR SSD TDW TNET TNL TOL TPB TPC TTC TTEK TXRH UNF UNFI USFD VC VSAT VSEC VVX W WCC WEX WFRD WH WHR WINA WING WLDN WMG WMS WSO XMTR XPO YELP YUMC Z", "تقنية": "AAOI ACIW ACLS AEIS AGYS AI ALGM ALKT ALRM AMBA AMKR APLD APPF APPN ARM ARW ASX AVPT AVT AXTI AZTA BAND BHE BILL BL BLKB BOX BRZE BSY BZ CACI CARG CERT CLS CNXC CRDO CRUS CVLT CW DBX DIOD DOCN DOCS DOCU DOX DT DUOL DXC ENPH ESTC FIVN FLUT FORM FRSH FSLY GFS GLOB GTLB GWRE HUBS ICHR INOD INTA IONQ IOT IPGP KD KLIC LOGI LSCC MANH MDB MRCY MSTR MTCH MTSI MXL NCNO NET NTNX NXT OLED OMCL OSIS PATH PAYC PCOR PCTY PD PDFS PEGA PI PINS PL PLAB PLXS POWI PRGS PSN QLYS RMBS RNG S SAIC SANM SEDG SITM SLAB SMTC SNOW SNX SRAD SSNC SYNA TDC TEAM TENB TOST TSM TTD TTMI UCTT VECO VERX VIAV VICR VRNS VSH WK YOU ZETA ZM ZS", "مالي": "ABCB AFG AFRM AGO ALLY AMG APAM ASB ASST AUB AX AXS BANC BBT BFH BGC BHF BKU BMA BOH BOKF BPOP BWIN CACC CATY CBSH CG CIGI CNO CNS COLB COMP CRBG CUBI CVBF CWK DAVE EBC ECPG EEFT ENVA EQH ESNT EVR EWBC FAF FBP FCNCA FFBC FFIN FHB FHN FIBK FLG FNB FNF FULT GBCI GGAL GPGI GSHD HASI HCI HLI HLNE HOMB HWC INDB JEF JLL JXN KMPR KNSL LAZ LMND LNC LPLA MC MCY MKL MKTX MORN MTG NIC NU OMF ONB ORI PB PFSI PGY PIPR PJT PLMR PNFP PRI RDN RGA RIOT RLI RNR RNST RYAN SBCF SEIC SEZL SF SFBS SFNC SIGI SKWD SLM SNEX SOFI SSB STEP TBBK THG TRNO TRU TW UBSI UCB UMBF UNM UPST VAC VCTR VIRT VLY VOYA WAFD WAL WSBC WSFS WT WTFC WTM WULF ZION", "صحة": "ABCL ACAD ACHC ADMA ADPT ADUS AGIO ALC ALKS ALNY AMLX AMRX ANAB ANIP ARQT ARWR ASND ATRC AXGN AXSM BBIO BEAM BHVN BMRN CELC CHE CLDX COGT CORT CRSP CYTK DNLI DNTH DYN EHC ELAN ENOV ENSG ERAS ESTA EWTX EXEL EYE FTRE GH GKOS HAE HALO HIMS HRMY HROW ICUI IDYA IMNM IMVT INSM INSP IONS IRON IRTC JAZZ KNSA KOD KRYS KYMR LFST LGND LIVN LMAT LQDA MDGL MEDP MIRM MLYS MMSI MOH MSA NAMS NBIX NEO NEOG NKTR NTRA NVST OPCH ORKA OSCR PBH PCVX PEN PGNY PRAX PRCT PRGO PRVA PTCT PTGX PVLA RARE RCUS RDNT REPL RGEN RLAY ROIV RPRX RVMD RYTM SGRY SLS SMMT SRPT SRRK STOK SUPN TARS TEVA TFX TGTX THC TMDX TNDM TNGX TRVI TWST UFPT URGN UTHR VCYT VERA VKTX VRDN WGS WRBY XENE", "استهلاك أساسي": "ACI BRBR CAG CALM CELH COCO CPB DAR FMX FRPT GO INGR KN LW MZTI POST PPC PRMB SAM SFM SMPL SONO TAP", "عقار": "ADC AKR AMH APLE ARR BNL BRX BXMT COLD CTRE CUZ CVSA CXW DRH EGP ELS EPR EPRT FR GHC GLPI HHH HIW HR IRT KRC KRG LAMR LAUR LOPE LRN MAC NHI NLY NNN NTST OHI OUT PEB PECO REXR RHP RYN SBRA SKT SLG STAG STRA STWD SUI TAL UTI VNO WPC", "مواد": "AG B CDE CLF FBIN HYMC LPX MP PPTA SCCO TREX UFPI", "كهرباء ومرافق": "AM AROC AVA BIP CWEN CWST DTM EPD FN HTO HZN IDA KGS KNTK LNG NFG NJR OGE OGS OKLO ORA POR SR SWX TLN UGI WCN WES WTRG", "طاقة": "AMR AR BP BTU CHRD CLMT CNR CNX CRC CRGY CRK CVI DINO DK ENB GPOR HCC HESM HP LBRT LFUS MGY MPLX MTDR MUR NBR NE NOG OII OVV PAA PAGP PARR PBF POWL PR RRC SM TALO VNOM WTTR WWD YPF", "اتصالات وإعلام": "ATEN EXTR LBTYA TDS ZD"}
+CT_STOP=0.20   # stop of the contrarian trades as the owner trades them: 20% under the signal price
+def ct_follow(L):
+    # Honest record of every logged contrarian buy (owner approved, 2026-12-22). The log keeps ct without a stop, so it could
+    # only show wins until the 88-day horizon. Here each signal is replayed on daily bars the way it is traded: entry at the
+    # first open after the signal was listed, not entered when that open is already at the target, stop 20% under the signal
+    # price, exit at the target or after 60 sessions; when one day touches both, the stop counts. The same days in SPY beside it.
+    # Returns (rows, summary, per-kind record) or None when prices are missing for more than a few names.
+    L=[e for e in L if e['kind']=='ct' and e['cat'].split('|')[1]!='hi52']
+    if not L: return None
+    span=(ny_now().date()-d.date.fromisoformat(min(e['first'] for e in L))).days+10;S=sorted({e['s'] for e in L})
+    with cf.ThreadPoolExecutor(12) as ex: got=dict(zip(['SPY']+S,ex.map(lambda s:_ydaily(s,span),['SPY']+S)))
+    if not got['SPY'] or sum(1 for s in S if not got[s])>max(3,len(S)*0.05): return None
+    B={s:[(ny_date(x[0]).isoformat(),*x[1:5]) for x in b] for s,b in got.items() if b};spy={x[0]:x for x in B['SPY']};rows=[]
+    for e in sorted(L,key=lambda e:e['d'],reverse=True):
+        r=dict(s=e['s'],k=e['cat'].split('|')[1],x=e['cat'].endswith('|x'),d=e['d'],g=e.get('grade'),tgt=e['tgt'],stop=round(e['entry']*(1-CT_STOP),2),entry=None,ret=None,ex=None);rows.append(r)
+        if e['s'] not in B: r['st']='nodata';continue
+        T=[b for b in B[e['s']] if b[0]>e['first']]
+        if not T: r['st']='wait';continue
+        en=T[0][1];r['entry']=round(en,2)
+        if en>=r['tgt'] or en<=r['stop']: r['st']='skip';continue
+        st,px='open',T[-1][4];day=T[-1]
+        for k,b in enumerate(T):
+            if b[3]<=r['stop']: st,px,day='loss',min(r['stop'],b[1]),b;break
+            if b[2]>=r['tgt']: st,px,day='win',max(r['tgt'],b[1]),b;break
+            if k>=59: st,px,day='end',b[4],b;break
+        r['st']=st;r['ret']=round((px/en-1)*100,1);r['_r']=(px/en-1)*100-0.1
+        if st!='open': r['ex']=day[0]
+        else: r['cur']=round(px,2)
+        a,z=spy.get(T[0][0]),spy.get(day[0]);r['_m']=(z[4]/a[1]-1)*100 if a and z else None
+    def su(R):
+        R=[r for r in R if '_r' in r];m=[r['_m'] for r in R if r['_m'] is not None];n=lambda k:sum(r['st']==k for r in R)
+        return dict(n=len(R),w=n('win'),l=n('loss'),e=n('end'),o=n('open'),avg=round(sum(r['_r'] for r in R)/len(R),2) if R else None,spy=round(sum(m)/len(m),2) if m else None)
+    sm=dict(all=su(rows),idx=su([r for r in rows if not r['x']]),ext=su([r for r in rows if r['x']]),skip=sum(r['st']=='skip' for r in rows),wait=sum(r['st'] in ('wait','nodata') for r in rows),since=min(e['first'] for e in L),at=ny_now().strftime('%Y-%m-%d %H:%M'));rec={}
+    for k in ('panic','lo52'):
+        R=[r for r in rows if r['k']==k and not r['x']];op=[r['ret'] for r in R if r['st']=='open'];u=su(R)
+        rec[k]=dict(n=u['n'],w=u['w'],l=u['l'],e=u['e'],open=u['o'],avg=round(sum(op)/len(op),1) if op else None,under=sum(v<0 for v in op),all=u['avg'],spy=u['spy'],since=sm['since'])
+    for r in rows: r.pop('_r',None);r.pop('_m',None)
+    return rows,sm,rec
 def live_prices(M,px):
     # Light refresh: bring every listed suggestion of this market to the latest price and drop the ones whose
     # target was touched (or, for 4-hour false breakouts, whose wick was lost) since the last full run.
@@ -1568,12 +1614,12 @@ def intraday(out,mid):
         _ds={c['s'] for c in (D[mid].get('dc') or {}).get('list',[])};_fl=[c for c in (D[mid].get('fb') or {}).get('list',[]) if c['s'] not in _ds];_fb=[c for c in _fl if c['chg']>-8 and c['cur']<=c['sig']*1.02]
         print('FB_NOW in_range='+str(len(_fb))+' of '+str(len(_fl))+' | '+(' '.join(f"{c['s']}({c['cur']},{c['chg']:+}%)" for c in _fb[:8]) or '-'))
     except Exception as e: print('FB_NOW_ERROR',str(e)[:100])
-    try:   # every logged contrarian signal: latest result of the open ones (entry = the paper entry at the next open)
-        ca=D[mid].get('ctall') or []
-        for x in ca:
-            if x['st']=='open' and x.get('entry') and x['s'] in PX: x['cur']=round(PX[x['s']][0],2);x['ret']=round((x['cur']/x['entry']-1)*100,1)
-        r=[x['ret'] for x in ca if x['st']=='open' and x.get('ret') is not None]
-        print('CT_ALL signals=%d won=%d lost=%d open=%d open_up=%d open_down=%d open_avg=%s'%(len(ca),sum(x['st']=='win' for x in ca),sum(x['st']=='loss' for x in ca),sum(x['st']=='open' for x in ca),sum(v>0 for v in r),sum(v<=0 for v in r),('%+.1f%%'%(sum(r)/len(r))) if r else '-'))
+    try:   # every logged contrarian signal, replayed with the stop (see ct_follow)
+        fo=ct_follow([e for e in json.load(open(LOGF,encoding='utf8')) if e.get('mk','us')==mid])
+        if fo: D[mid]['ctall'],D[mid]['cts'],D[mid]['ctrec']=fo
+        else: print('CT_ALL_STALE prices missing; the record below is from',(D[mid].get('cts') or {}).get('at','-'))
+        c=(D[mid].get('cts') or {}).get('all');r=[x['ret'] for x in D[mid].get('ctall') or [] if x['st']=='open' and x.get('ret') is not None]
+        if c: print('CT_ALL signals=%d won=%d lost=%d ended=%d open=%d open_up=%d open_down=%d open_avg=%s | avg=%+.2f%% spy=%+.2f%%'%(c['n'],c['w'],c['l'],c['e'],c['o'],sum(v>0 for v in r),sum(v<=0 for v in r),('%+.1f%%'%(sum(r)/len(r))) if r else '-',c['avg'] or 0,c['spy'] or 0))
     except Exception as e: print('CT_ALL_ERROR',str(e)[:100])
     if MINEF:   # the owner's open trades from the page's journal (saved by the scheduled task): price, sessions held, warning
         try:
