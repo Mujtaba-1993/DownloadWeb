@@ -3,12 +3,17 @@ Usage: python3 radar.py OUT.html"""
 import json,sys,os,urllib.request,urllib.parse,concurrent.futures as cf,datetime as d
 H=os.path.dirname(os.path.abspath(__file__))
 TOL,REV,BRK,NEAR=0.03,0.15,0.10,0.05
+def lastclose(r):
+    # After the bell Yahoo leaves the newest daily close empty for a while; take the regular-session price from the header instead of dropping the day.
+    q=r['indicators']['quote'][0];m=r.get('meta') or {};T=r.get('timestamp') or []
+    if T and q['close'][-1] is None and q['low'][-1] and q['high'][-1] and m.get('regularMarketPrice') and m.get('regularMarketTime',0)>=T[-1]: q['close'][-1]=m['regularMarketPrice']
+    return r
 def get(s):
     for _ in range(3):
         try:
             u=f"https://query1.finance.yahoo.com/v8/finance/chart/{s}?period1=0&period2=4000000000&interval=1d"
             r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'}),timeout=40))['chart']['result'][0]
-            q=r['indicators']['quote'][0];W={};Dd=[]
+            q=lastclose(r)['indicators']['quote'][0];W={};Dd=[]
             for a,o,l,h,c,v in zip(r['timestamp'],q['open'],q['low'],q['high'],q['close'],q['volume']):
                 if not(l and h and c): continue
                 Dd.append((a,o or c,h,l,c,v or 0))
@@ -588,7 +593,7 @@ def _ydaily(s,days=420):
     now=int(time.time());u=f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(s.replace('.','-'))}?period1={now-days*86400}&period2={now}&interval=1d"
     for _ in range(3):
         try:
-            r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'}),timeout=30))['chart']['result'][0];q=r['indicators']['quote'][0]
+            r=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'}),timeout=30))['chart']['result'][0];q=lastclose(r)['indicators']['quote'][0]
             return [(a,o,h,l,c,v or 0) for a,o,h,l,c,v in zip(r['timestamp'],q['open'],q['high'],q['low'],q['close'],q['volume']) if o and h and l and c]
         except Exception: pass
     return None
